@@ -194,6 +194,14 @@ fn main() {
             let app = App::new(cc, m2, d2.clone(), s2.clone(), selftest);
             if !selftest {
                 let _ = CTX.set((cc.egui_ctx.clone(), app.visible.clone()));
+                // media keys and Windows media flyout
+                use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+                if let Ok(h) = cc.window_handle()
+                    && let RawWindowHandle::Win32(w) = h.as_raw()
+                    && let Err(e) = navimusic::smtc::start(w.hwnd.get(), app.music.clone())
+                {
+                    log::add("APP", &format!("Phím media của Windows chưa dùng được: {e}"));
+                }
                 #[cfg(windows)]
                 if let Some(t) = tray::make(cc.egui_ctx.clone(), app.visible.clone(), app.quit.clone()) {
                     std::mem::forget(t); // lives as long as the app

@@ -785,6 +785,10 @@ mod selftest {
                 .map(|(n, _)| route_of(n))
                 .chain([Route::Now, Route::Esp, Route::Settings, Route::Log])
                 .collect();
+            if self.idx == 0 {
+                // NAVIMUSIC_SELFTEST_FROM=n: start at page n (screenshots)
+                self.idx = std::env::var("NAVIMUSIC_SELFTEST_FROM").ok().and_then(|x| x.parse().ok()).unwrap_or(0usize).min(all.len());
+            }
             if self.idx >= all.len() {
                 OK.store(true, Ordering::Relaxed);
                 println!("SELFTEST OK: {} pages drawn", all.len());

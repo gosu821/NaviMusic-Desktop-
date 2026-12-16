@@ -139,15 +139,16 @@ impl Tools {
         let mut ch = no_window(&mut c).spawn().map_err(|e| format!("không chạy được {}: {e}", exe.display()))?;
         let mut so = ch.stdout.take().unwrap();
         let mut se = ch.stderr.take().unwrap();
+        // read bytes: yt-dlp on Windows may print in the console code page, not UTF-8
         let t1 = std::thread::spawn(move || {
-            let mut s = String::new();
-            let _ = so.read_to_string(&mut s);
-            s
+            let mut b = vec![];
+            let _ = so.read_to_end(&mut b);
+            String::from_utf8_lossy(&b).into_owned()
         });
         let t2 = std::thread::spawn(move || {
-            let mut s = String::new();
-            let _ = se.read_to_string(&mut s);
-            s
+            let mut b = vec![];
+            let _ = se.read_to_end(&mut b);
+            String::from_utf8_lossy(&b).into_owned()
         });
         let end = Instant::now() + limit;
         let ok = loop {
@@ -204,7 +205,7 @@ impl Tools {
         if !self.ready() {
             self.ensure(http)?;
         }
-        let mut args: Vec<String> = ["--ignore-config", "--no-playlist", "--no-warnings", "--no-progress", "-J", "-f", "140/bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]"]
+        let mut args: Vec<String> = ["--ignore-config", "--encoding", "utf-8", "--no-playlist", "--no-warnings", "--no-progress", "-J", "-f", "140/bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]"]
             .iter()
             .map(|s| s.to_string())
             .collect();

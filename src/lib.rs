@@ -9,6 +9,7 @@ pub mod log;
 pub mod lyrics;
 pub mod player;
 pub mod settings;
+pub mod smtc;
 pub mod sys;
 pub mod ui;
 pub mod updater;

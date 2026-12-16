@@ -132,7 +132,7 @@ fn header(ui: &mut Ui, v: &View, h: &Header, page: &Page, acts: &mut Vec<Action>
                 ui.label(RichText::new(&h.second).size(13.0).color(p.sub));
             }
             ui.add_space(10.0);
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 let songs = page.songs();
                 if widgets::pill(ui, v, Some(&theme::PLAY), "Phát", true).clicked() {
                     match &h.play {

@@ -171,7 +171,7 @@ pub fn song_row(ui: &mut Ui, v: &View, song: &Song, subtitle: &str, o: RowOpts, 
         }
         x += 54.0;
     }
-    let right = 150.0;
+    let right = if hovered { 120.0 } else if song.duration_s > 0 { 56.0 } else { 12.0 };
     let tw = (rect.right() - right - x).max(40.0);
     let tcol = if o.current { p.accent } else { p.text };
     let title = ui.painter().layout(song.title.clone(), theme::semi(14.5), tcol, tw);

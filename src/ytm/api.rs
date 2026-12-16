@@ -212,6 +212,18 @@ mod online {
         if let Some(c) = &pl.continuation {
             let more = a.browse_more(c).unwrap();
             println!("playlist more: {}", more.songs().len());
+            if more.songs().is_empty() {
+                let t = urlenc(c);
+                let raw = a.call("browse", json!({}), &format!("&ctoken={t}&continuation={t}&type=next")).unwrap();
+                let txt = raw.to_string();
+                println!("raw keys {:?}", raw.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()));
+                let i = txt.find("continuationContents").or(txt.find("onResponseReceived")).unwrap_or(0);
+                println!("raw: {}", &txt[i..(i + 1500).min(txt.len())]);
+                let raw2 = a.call("browse", json!({"continuation": c}), "").unwrap();
+                let t2 = raw2.to_string();
+                let j = t2.find("continuationContents").or(t2.find("onResponseReceived")).unwrap_or(0);
+                println!("raw2 keys {:?}\n{}", raw2.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()), &t2[j..(j + 1500).min(t2.len())]);
+            }
         }
         println!("suggest {:?}", a.suggestions("son tung").unwrap());
     }

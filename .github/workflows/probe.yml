@@ -1,0 +1,43 @@
+name: Probe YouTube Music
+on:
+  workflow_dispatch:
+  push:
+    branches: [rust-v2]
+    paths: ['probe/**', '.github/workflows/probe.yml']
+jobs:
+  json:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 probe/ytm_probe.py out
+      - uses: actions/upload-artifact@v4
+        with: { name: ytm-json, path: out }
+  ytdlp:
+    runs-on: windows-latest
+    steps:
+      - name: yt-dlp and deno
+        shell: bash
+        run: |
+          set -x
+          curl -sSL -o yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe
+          ./yt-dlp.exe --version
+          ./yt-dlp.exe -v -f 140 --print urls "https://music.youtube.com/watch?v=lV3ZmIG4jyo" > url_nojs.txt 2> log_nojs.txt || true
+          tail -20 log_nojs.txt
+          curl -sSL -o deno.zip https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip
+          unzip -o deno.zip && ./deno.exe --version
+          ./yt-dlp.exe -v --js-runtimes deno:./deno.exe -f "140/bestaudio[ext=m4a]/bestaudio" -J "https://music.youtube.com/watch?v=lV3ZmIG4jyo" > info.json 2> log_js.txt || true
+          tail -30 log_js.txt
+          ./yt-dlp.exe --js-runtimes deno:./deno.exe -f "140/bestaudio[ext=m4a]/bestaudio" --print urls "https://music.youtube.com/watch?v=lV3ZmIG4jyo" > url_js.txt 2>>log_js.txt || true
+          for f in url_nojs.txt url_js.txt; do
+            U=$(head -1 $f); echo "$f: ${U:0:80}"
+            [ -n "$U" ] && curl -s -o part_$f.m4a -r 0-999999 -w "code=%{http_code} size=%{size_download}\n" "$U"
+          done
+          ls -la
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ytdlp
+          path: |
+            *.txt
+            *.m4a
+            info.json

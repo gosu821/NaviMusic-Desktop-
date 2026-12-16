@@ -48,7 +48,13 @@ pub fn ascii(s: &str, max: usize, dash: bool) -> String {
 }
 
 /// MEDIA: ten|ca si|bai tiep|ca si tiep|1/0
-pub fn media_line(title: &str, artist: &str, next_title: &str, next_artist: &str, playing: bool) -> String {
+pub fn media_line(
+    title: &str,
+    artist: &str,
+    next_title: &str,
+    next_artist: &str,
+    playing: bool,
+) -> String {
     if title.trim().is_empty() {
         return "-|-|-|-|0".into();
     }
@@ -107,7 +113,14 @@ pub fn aod_clear() -> Vec<u8> {
 
 /// Anh man cho (kenh AOD): header [0x20,seq,item,orient,delay u16,total u32,sum u32] + goi [0x21,seq,offset,data].
 /// orient 0 = ngang 480x320, 1 = doc 320x480.
-pub fn aod_frames(seq: u8, item: u8, orient: u8, delay_ms: i32, jpeg: &[u8], mtu: usize) -> Vec<Vec<u8>> {
+pub fn aod_frames(
+    seq: u8,
+    item: u8,
+    orient: u8,
+    delay_ms: i32,
+    jpeg: &[u8],
+    mtu: usize,
+) -> Vec<Vec<u8>> {
     let mut list = Vec::new();
     let mut h = vec![0u8; 15];
     h[0] = 0x20;
@@ -141,7 +154,13 @@ pub fn lyr_clear(id: u8) -> Vec<u8> {
 pub fn lyr_all(id: u8, lines: &[LrcLine], mtu: usize) -> Vec<Vec<u8>> {
     let chunk = (mtu as i64 - 3 - 6).clamp(10, 230) as usize;
     let cnt = lines.len();
-    let mut list = vec![vec![0x41, id, (cnt & 0xFF) as u8, ((cnt >> 8) & 0xFF) as u8, 1]];
+    let mut list = vec![vec![
+        0x41,
+        id,
+        (cnt & 0xFF) as u8,
+        ((cnt >> 8) & 0xFF) as u8,
+        1,
+    ]];
     for (i, l) in lines.iter().enumerate() {
         let text: String = l.text.nfc().collect();
         let mut tx = text.into_bytes();
@@ -158,7 +177,14 @@ pub fn lyr_all(id: u8, lines: &[LrcLine], mtu: usize) -> Vec<Vec<u8>> {
         let parts = pl.len().div_ceil(chunk);
         for p in 0..parts {
             let n = chunk.min(pl.len() - p * chunk);
-            let mut pk = vec![0x42, id, (i & 0xFF) as u8, ((i >> 8) & 0xFF) as u8, p as u8, parts as u8];
+            let mut pk = vec![
+                0x42,
+                id,
+                (i & 0xFF) as u8,
+                ((i >> 8) & 0xFF) as u8,
+                p as u8,
+                parts as u8,
+            ];
             pk.extend_from_slice(&pl[p * chunk..p * chunk + n]);
             list.push(pk);
         }

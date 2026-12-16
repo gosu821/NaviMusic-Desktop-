@@ -35,7 +35,11 @@ impl Env for FakeEnv {
         n
     }
     fn media_thumb(&self, key: &str) -> Option<Vec<u8>> {
-        if key == self.media.lock().unwrap().key() { self.thumb.lock().unwrap().clone() } else { None }
+        if key == self.media.lock().unwrap().key() {
+            self.thumb.lock().unwrap().clone()
+        } else {
+            None
+        }
     }
     fn media_cmd(&self, c: MediaCmd) {
         self.cmds.lock().unwrap().push(c)
@@ -80,7 +84,9 @@ impl Http for FakeHttp {
     fn get(&self, url: &str, _h: &[(&str, &str)]) -> Result<Option<String>, String> {
         self.asked.lock().unwrap().push(url.to_string());
         let p = self.pages.lock().unwrap();
-        Ok(p.iter().find(|(k, _)| url.starts_with(k.as_str())).map(|(_, v)| v.clone()))
+        Ok(p.iter()
+            .find(|(k, _)| url.starts_with(k.as_str()))
+            .map(|(_, v)| v.clone()))
     }
 }
 
@@ -106,7 +112,9 @@ impl Player for FakePlayer {
 }
 
 fn png(w: u32, h: u32) -> Vec<u8> {
-    let img = ::image::RgbImage::from_fn(w, h, |x, y| ::image::Rgb([(x % 256) as u8, (y % 256) as u8, 128]));
+    let img = ::image::RgbImage::from_fn(w, h, |x, y| {
+        ::image::Rgb([(x % 256) as u8, (y % 256) as u8, 128])
+    });
     let mut out = std::io::Cursor::new(Vec::new());
     img.write_to(&mut out, ::image::ImageFormat::Png).unwrap();
     out.into_inner()
@@ -190,13 +198,20 @@ impl Esp {
                     self.lyr_count = 0;
                 }
                 0x41 => self.lyr_count = u16::from_le_bytes([d[2], d[3]]),
-                0x42 => self.lyr_lines.entry(u16::from_le_bytes([d[2], d[3]])).or_default().extend_from_slice(&d[6..]),
+                0x42 => self
+                    .lyr_lines
+                    .entry(u16::from_le_bytes([d[2], d[3]]))
+                    .or_default()
+                    .extend_from_slice(&d[6..]),
                 0x43 => self.lyr_syncs.push((u32le(d, 2), d[6] == 1)),
                 _ => panic!("lyr?"),
             }
         } else if u == proto::OTA {
             match d[0] {
-                1 => self.ota_begin = Some((u32le(d, 1), String::from_utf8(d[5..37].to_vec()).unwrap())),
+                1 => {
+                    self.ota_begin =
+                        Some((u32le(d, 1), String::from_utf8(d[5..37].to_vec()).unwrap()))
+                }
                 2 => {
                     let off = u32le(d, 1) as usize;
                     self.ota.truncate(off); // gui lai tu cho da xac nhan
@@ -222,16 +237,40 @@ struct Rig {
     settings: Arc<Mutex<Settings>>,
 }
 
-const ALL: [Uuid; 8] = [proto::SVC, proto::MEDIA, proto::CTRL, proto::COVER, proto::CFG, proto::AOD, proto::LYR, proto::OTA];
+const ALL: [Uuid; 8] = [
+    proto::SVC,
+    proto::MEDIA,
+    proto::CTRL,
+    proto::COVER,
+    proto::CFG,
+    proto::AOD,
+    proto::LYR,
+    proto::OTA,
+];
 
 fn rig(saver_mode: i32) -> Rig {
     let env = Arc::new(FakeEnv::default());
     env.vol.store(50, Ordering::SeqCst);
     let link = Arc::new(Link::default());
-    let settings = Arc::new(Mutex::new(Settings { saver_mode, ..Default::default() }));
+    let settings = Arc::new(Mutex::new(Settings {
+        saver_mode,
+        ..Default::default()
+    }));
     let player = Arc::new(FakePlayer::default());
-    let desk = Desk::new(env.clone(), link.clone(), settings.clone(), vec![player.clone()]);
-    Rig { env, link, desk, esp: Esp::default(), player, settings }
+    let desk = Desk::new(
+        env.clone(),
+        link.clone(),
+        settings.clone(),
+        vec![player.clone()],
+    );
+    Rig {
+        env,
+        link,
+        desk,
+        esp: Esp::default(),
+        player,
+        settings,
+    }
 }
 
 impl Rig {
@@ -251,7 +290,14 @@ impl Rig {
         self.link.push_cmd(c);
     }
     fn song(&self, t: &str, a: &str, playing: bool) {
-        *self.env.media.lock().unwrap() = NowPlaying { title: t.into(), artist: a.into(), playing, dur_ms: 200_000, app: "Spotify".into(), ..Default::default() };
+        *self.env.media.lock().unwrap() = NowPlaying {
+            title: t.into(),
+            artist: a.into(),
+            playing,
+            dur_ms: 200_000,
+            app: "Spotify".into(),
+            ..Default::default()
+        };
     }
 }
 
@@ -263,9 +309,15 @@ fn connect_sends_desktop_mode_clock_stats_and_media() {
     r.run(4000);
     let c = &r.esp.cfg;
     assert_eq!(&c[0..3], &["PC1", "FV", "AC1797433200|420"], "{c:?}");
-    assert!(c.contains(&"DS35|88|64|1".to_string()), "cpu 37 lam tron 35: {c:?}");
+    assert!(
+        c.contains(&"DS35|88|64|1".to_string()),
+        "cpu 37 lam tron 35: {c:?}"
+    );
     assert_eq!(r.esp.media.last().unwrap(), "Son Tung|M-TP|-|-|1");
-    assert!(c.contains(&"DK0".into()) && c.contains(&"AS60".into()), "man cho dong ho: {c:?}");
+    assert!(
+        c.contains(&"DK0".into()) && c.contains(&"AS60".into()),
+        "man cho dong ho: {c:?}"
+    );
     r.esp_says("FWV:8.39");
     r.run(400);
     assert_eq!(r.desk.esp_ver(), "8.39");
@@ -335,7 +387,10 @@ fn esp_buttons_and_volume() {
         r.esp_says(c);
     }
     r.run(400);
-    assert_eq!(*r.env.cmds.lock().unwrap(), vec![MediaCmd::PlayPause, MediaCmd::Next, MediaCmd::Prev]);
+    assert_eq!(
+        *r.env.cmds.lock().unwrap(),
+        vec![MediaCmd::PlayPause, MediaCmd::Next, MediaCmd::Prev]
+    );
     let v: Vec<&String> = r.esp.cfg.iter().filter(|c| c.starts_with('V')).collect();
     assert_eq!(v, ["V54", "V46", "V66"], "buoc 4%, VOLS kep -5..5");
 }
@@ -356,9 +411,15 @@ fn player_with_queue_wins_and_sends_next_track() {
     });
     r.connect(247);
     r.run(2400);
-    assert_eq!(r.esp.media.last().unwrap(), "Paris in the Rain|Lauv|I Like Me Better|Lauv|1");
+    assert_eq!(
+        r.esp.media.last().unwrap(),
+        "Paris in the Rain|Lauv|I Like Me Better|Lauv|1"
+    );
     assert_eq!(r.desk.view().source, "ytm-rs");
-    assert!(!r.esp.cover_done.is_empty(), "anh bia tai tu link cua trinh phat");
+    assert!(
+        !r.esp.cover_done.is_empty(),
+        "anh bia tai tu link cua trinh phat"
+    );
     r.esp_says("NEXT");
     r.run(400);
     assert_eq!(*r.player.cmds.lock().unwrap(), vec![MediaCmd::Next]);
@@ -379,19 +440,47 @@ fn ytm_snapshot_maps_to_now_playing_next() {
 #[test]
 fn lyrics_from_lrclib_are_sent_and_synced() {
     let mut r = rig(0);
-    let lrc: String = (0..20).map(|i| format!("[{:02}:{:02}.00]Dòng {}\n", (10 + i * 9) / 60, (10 + i * 9) % 60, i)).collect();
-    let body = serde_json::json!({"syncedLyrics": lrc, "duration": 200.0, "instrumental": false}).to_string();
-    r.env.http.pages.lock().unwrap().insert("https://lrclib.net/api/get?".into(), body);
+    let lrc: String = (0..20)
+        .map(|i| {
+            format!(
+                "[{:02}:{:02}.00]Dòng {}\n",
+                (10 + i * 9) / 60,
+                (10 + i * 9) % 60,
+                i
+            )
+        })
+        .collect();
+    let body = serde_json::json!({"syncedLyrics": lrc, "duration": 200.0, "instrumental": false})
+        .to_string();
+    r.env
+        .http
+        .pages
+        .lock()
+        .unwrap()
+        .insert("https://lrclib.net/api/get?".into(), body);
     r.song("Bài Test", "Ca Sĩ", true);
     r.connect(185);
     r.run(3000);
     assert_eq!(r.esp.lyr_count, 20);
     assert_eq!(r.esp.line(3), (37_000, "Dòng 3".to_string()));
-    assert!(r.desk.lyr_status.starts_with("LRCLIB · khớp"), "{}", r.desk.lyr_status);
+    assert!(
+        r.desk.lyr_status.starts_with("LRCLIB · khớp"),
+        "{}",
+        r.desk.lyr_status
+    );
     assert!(!r.esp.lyr_syncs.is_empty());
     let asked = r.env.http.asked.lock().unwrap().clone();
-    assert!(asked.iter().any(|u| u.starts_with("https://apic-desktop.musixmatch.com/ws/1.1/token.get")), "Musixmatch truoc");
-    assert!(asked.iter().any(|u| u.contains("track_name=B%C3%A0i%20Test")));
+    assert!(
+        asked
+            .iter()
+            .any(|u| u.starts_with("https://apic-desktop.musixmatch.com/ws/1.1/token.get")),
+        "Musixmatch truoc"
+    );
+    assert!(
+        asked
+            .iter()
+            .any(|u| u.contains("track_name=B%C3%A0i%20Test"))
+    );
     // tat loi bai hat trong cai dat => xoa tren ESP32
     r.settings.lock().unwrap().lyrics = false;
     r.run(400);
@@ -415,7 +504,8 @@ fn saver_images_sent_both_orientations_with_acks() {
     let f = dir.join("a.png");
     std::fs::write(&f, png(1920, 1080)).unwrap();
     let mut r = rig(2);
-    r.settings.lock().unwrap().saver_images = vec![f.to_string_lossy().into(), "/khong/co.png".into()];
+    r.settings.lock().unwrap().saver_images =
+        vec![f.to_string_lossy().into(), "/khong/co.png".into()];
     r.connect(247);
     r.run(1000);
     assert!(r.esp.cfg.contains(&"DK1".into()), "{:?}", r.esp.cfg);
@@ -425,7 +515,10 @@ fn saver_images_sent_both_orientations_with_acks() {
         assert_eq!((item, orient), (0, i));
         assert!(image::is_baseline_jpeg(&jpg) && jpg.len() <= 70_000);
         let d = image::decode(&jpg).unwrap();
-        assert_eq!((d.width(), d.height()), if i == 0 { (480, 320) } else { (320, 480) });
+        assert_eq!(
+            (d.width(), d.height()),
+            if i == 0 { (480, 320) } else { (320, 480) }
+        );
         r.esp_says(&format!("AODACK:{seq}:1"));
         r.run(600);
     }
@@ -444,7 +537,10 @@ fn saver_wallpaper_missing_falls_back_to_clock() {
     r.connect(247);
     r.run(600);
     assert!(r.esp.cfg.contains(&"DK0".into()));
-    assert_eq!(r.desk.saver_status, "Không đọc được ảnh nền Windows, dùng đồng hồ");
+    assert_eq!(
+        r.desk.saver_status,
+        "Không đọc được ảnh nền Windows, dùng đồng hồ"
+    );
 }
 
 #[test]
@@ -460,7 +556,11 @@ fn firmware_ota_window_acks_and_finish() {
     assert_eq!(md5, proto::md5_hex(&bin));
     r.esp_says("OTA:R");
     r.run(200);
-    assert!(r.esp.ota.len() >= 16 * 1024 && r.esp.ota.len() < 17 * 1024, "cua so 16 KB: {}", r.esp.ota.len());
+    assert!(
+        r.esp.ota.len() >= 16 * 1024 && r.esp.ota.len() < 17 * 1024,
+        "cua so 16 KB: {}",
+        r.esp.ota.len()
+    );
     // khong xac nhan 3 giay => gui lai tu cho da xac nhan (0)
     r.run(3400);
     assert!(r.esp.ota.len() <= 17 * 1024);
@@ -485,7 +585,10 @@ fn firmware_ota_aborts_after_40s_silence() {
     r.desk.start_fw_ota(vec![1; 1000]);
     r.run(41_000);
     assert!(r.esp.ota_begin.is_none(), "goi huy [4]");
-    assert_eq!(r.desk.ota_status, "ESP32 không phản hồi, đã hủy cập nhật. ESP32 vẫn chạy bản cũ.");
+    assert_eq!(
+        r.desk.ota_status,
+        "ESP32 không phản hồi, đã hủy cập nhật. ESP32 vẫn chạy bản cũ."
+    );
 }
 
 #[test]
@@ -499,7 +602,11 @@ fn reconnect_resends_everything() {
     r.run(1000);
     r.connect(247);
     r.run(1000);
-    assert_eq!(r.esp.media.len(), n + 1, "gui lai dong nhac sau khi noi lai");
+    assert_eq!(
+        r.esp.media.len(),
+        n + 1,
+        "gui lai dong nhac sau khi noi lai"
+    );
     r.esp_says("SYNC");
     r.run(1000);
     assert_eq!(r.esp.media.len(), n + 2);

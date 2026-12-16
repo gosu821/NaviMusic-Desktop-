@@ -112,10 +112,18 @@ pub fn cmd(c: &str) -> String {
     format!("{{\"cmd\":\"{}\"}}", json_esc(c))
 }
 pub fn enqueue(id: &str, next: bool) -> String {
-    format!("{{\"cmd\":\"enqueue\",\"value\":\"{}\",\"next\":{}}}", json_esc(id), next)
+    format!(
+        "{{\"cmd\":\"enqueue\",\"value\":\"{}\",\"next\":{}}}",
+        json_esc(id),
+        next
+    )
 }
 pub fn jump(index: i64, id: &str) -> String {
-    format!("{{\"cmd\":\"jump\",\"value\":{},\"id\":\"{}\"}}", index, json_esc(id))
+    format!(
+        "{{\"cmd\":\"jump\",\"value\":{},\"id\":\"{}\"}}",
+        index,
+        json_esc(id)
+    )
 }
 
 fn context(hl: &str, gl: &str) -> String {
@@ -146,26 +154,45 @@ pub fn next_body(video_id: &str) -> String {
 pub fn parse_duration(t: &str) -> i64 {
     let t = t.trim();
     let p: Vec<&str> = t.split(':').collect();
-    if !(2..=3).contains(&p.len()) || p[0].is_empty() || p[0].len() > 2 || !p.iter().all(|x| x.bytes().all(|b| b.is_ascii_digit())) {
+    if !(2..=3).contains(&p.len())
+        || p[0].is_empty()
+        || p[0].len() > 2
+        || !p.iter().all(|x| x.bytes().all(|b| b.is_ascii_digit()))
+    {
         return 0;
     }
     if p[1..].iter().any(|x| x.len() != 2) {
         return 0;
     }
-    p.iter().fold(0, |s, x| s * 60 + x.parse::<i64>().unwrap_or(0))
+    p.iter()
+        .fold(0, |s, x| s * 60 + x.parse::<i64>().unwrap_or(0))
 }
 
 /// Cac bai trong ket qua tim (bo loc Bai hat).
 pub fn parse_search(json: &str) -> Vec<Song> {
     let mut o = Vec::new();
-    let Ok(d) = serde_json::from_str::<Value>(json) else { return o };
+    let Ok(d) = serde_json::from_str::<Value>(json) else {
+        return o;
+    };
     let p = [
-        K("contents"), K("tabbedSearchResultsRenderer"), K("tabs"), I(0), K("tabRenderer"), K("content"),
-        K("sectionListRenderer"), K("contents"),
+        K("contents"),
+        K("tabbedSearchResultsRenderer"),
+        K("tabs"),
+        I(0),
+        K("tabRenderer"),
+        K("content"),
+        K("sectionListRenderer"),
+        K("contents"),
     ];
-    let Some(secs) = path(&d, &p).and_then(Value::as_array) else { return o };
+    let Some(secs) = path(&d, &p).and_then(Value::as_array) else {
+        return o;
+    };
     for sec in secs {
-        let Some(items) = path(sec, &[K("musicShelfRenderer"), K("contents")]).and_then(Value::as_array) else { continue };
+        let Some(items) =
+            path(sec, &[K("musicShelfRenderer"), K("contents")]).and_then(Value::as_array)
+        else {
+            continue;
+        };
         for it in items {
             if let Some(r) = it.get("musicResponsiveListItemRenderer") {
                 if let Some(s) = row(r) {
@@ -178,20 +205,51 @@ pub fn parse_search(json: &str) -> Vec<Song> {
 }
 
 fn row(r: &Value) -> Option<Song> {
-    let c0 = path(r, &[K("flexColumns"), I(0), K("musicResponsiveListItemFlexColumnRenderer"), K("text"), K("runs")])?.as_array()?;
+    let c0 = path(
+        r,
+        &[
+            K("flexColumns"),
+            I(0),
+            K("musicResponsiveListItemFlexColumnRenderer"),
+            K("text"),
+            K("runs"),
+        ],
+    )?
+    .as_array()?;
     let first = c0.first()?;
-    let mut sg = Song { title: s(first, "text"), index: -1, ..Default::default() };
-    sg.id = path(r, &[K("playlistItemData"), K("videoId")]).and_then(Value::as_str).unwrap_or("").to_string();
+    let mut sg = Song {
+        title: s(first, "text"),
+        index: -1,
+        ..Default::default()
+    };
+    sg.id = path(r, &[K("playlistItemData"), K("videoId")])
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
     if sg.id.is_empty() {
-        sg.id = path(first, &[K("navigationEndpoint"), K("watchEndpoint"), K("videoId")])
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string();
+        sg.id = path(
+            first,
+            &[K("navigationEndpoint"), K("watchEndpoint"), K("videoId")],
+        )
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
     }
     if sg.id.is_empty() || sg.title.is_empty() {
         return None;
     }
-    if let Some(c1) = path(r, &[K("flexColumns"), I(1), K("musicResponsiveListItemFlexColumnRenderer"), K("text"), K("runs")]).and_then(Value::as_array) {
+    if let Some(c1) = path(
+        r,
+        &[
+            K("flexColumns"),
+            I(1),
+            K("musicResponsiveListItemFlexColumnRenderer"),
+            K("text"),
+            K("runs"),
+        ],
+    )
+    .and_then(Value::as_array)
+    {
         let mut art = String::new();
         let mut in_art = true;
         for run in c1 {
@@ -200,10 +258,16 @@ fn row(r: &Value) -> Option<Song> {
                 in_art = false;
                 continue;
             }
-            let page = path(run, &[
-                K("navigationEndpoint"), K("browseEndpoint"), K("browseEndpointContextSupportedConfigs"),
-                K("browseEndpointContextMusicConfig"), K("pageType"),
-            ])
+            let page = path(
+                run,
+                &[
+                    K("navigationEndpoint"),
+                    K("browseEndpoint"),
+                    K("browseEndpointContextSupportedConfigs"),
+                    K("browseEndpointContextMusicConfig"),
+                    K("pageType"),
+                ],
+            )
             .and_then(Value::as_str)
             .unwrap_or("");
             if in_art {
@@ -220,7 +284,17 @@ fn row(r: &Value) -> Option<Song> {
         }
         sg.artist = art.trim().to_string();
     }
-    if let Some(th) = path(r, &[K("thumbnail"), K("musicThumbnailRenderer"), K("thumbnail"), K("thumbnails")]).and_then(Value::as_array) {
+    if let Some(th) = path(
+        r,
+        &[
+            K("thumbnail"),
+            K("musicThumbnailRenderer"),
+            K("thumbnail"),
+            K("thumbnails"),
+        ],
+    )
+    .and_then(Value::as_array)
+    {
         if let Some(lst) = th.last() {
             sg.thumb = s(lst, "url");
         }
@@ -229,14 +303,18 @@ fn row(r: &Value) -> Option<Song> {
 }
 
 fn runs_text(v: Option<&Value>) -> String {
-    v.and_then(|x| x.get("runs")).and_then(Value::as_array).map_or(String::new(), |r| r.iter().map(|x| s(x, "text")).collect())
+    v.and_then(|x| x.get("runs"))
+        .and_then(Value::as_array)
+        .map_or(String::new(), |r| r.iter().map(|x| s(x, "text")).collect())
 }
 
 /// Danh sach phat tu dong (youtubei/v1/next): moi `playlistPanelVideoRenderer` trong cay JSON, theo thu tu.
 /// Tim de quy de khong vo khi YouTube doi lop boc ben ngoai.
 pub fn parse_next(json: &str) -> Vec<Song> {
     let mut o = Vec::new();
-    let Ok(d) = serde_json::from_str::<Value>(json) else { return o };
+    let Ok(d) = serde_json::from_str::<Value>(json) else {
+        return o;
+    };
     fn walk(v: &Value, o: &mut Vec<Song>) {
         match v {
             Value::Object(m) => {
@@ -266,9 +344,19 @@ fn panel_row(r: &Value) -> Option<Song> {
     if id.is_empty() || title.is_empty() {
         return None;
     }
-    let mut sg = Song { id, title, index: -1, ..Default::default() };
+    let mut sg = Song {
+        id,
+        title,
+        index: -1,
+        ..Default::default()
+    };
     // longBylineText: "Ca si • Album • Nam" (ca si truoc dau cham dau tien)
-    if let Some(runs) = r.get("longBylineText").or_else(|| r.get("shortBylineText")).and_then(|x| x.get("runs")).and_then(Value::as_array) {
+    if let Some(runs) = r
+        .get("longBylineText")
+        .or_else(|| r.get("shortBylineText"))
+        .and_then(|x| x.get("runs"))
+        .and_then(Value::as_array)
+    {
         let mut art = String::new();
         let mut in_art = true;
         for run in runs {
@@ -277,10 +365,16 @@ fn panel_row(r: &Value) -> Option<Song> {
                 in_art = false;
                 continue;
             }
-            let page = path(run, &[
-                K("navigationEndpoint"), K("browseEndpoint"), K("browseEndpointContextSupportedConfigs"),
-                K("browseEndpointContextMusicConfig"), K("pageType"),
-            ])
+            let page = path(
+                run,
+                &[
+                    K("navigationEndpoint"),
+                    K("browseEndpoint"),
+                    K("browseEndpointContextSupportedConfigs"),
+                    K("browseEndpointContextMusicConfig"),
+                    K("pageType"),
+                ],
+            )
             .and_then(Value::as_str)
             .unwrap_or("");
             if in_art {

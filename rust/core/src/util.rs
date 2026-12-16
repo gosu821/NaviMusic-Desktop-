@@ -3,7 +3,11 @@
 /// So phien ban "v1.2.3" / "8.37". `None` neu khong doc duoc.
 fn parts(v: &str) -> Option<Vec<u64>> {
     let s = v.trim().trim_start_matches(['v', 'V']);
-    if s.is_empty() || !s.split('.').all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())) {
+    if s.is_empty()
+        || !s
+            .split('.')
+            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+    {
         return None;
     }
     s.split('.').map(|p| p.parse().ok()).collect()
@@ -11,7 +15,9 @@ fn parts(v: &str) -> Option<Vec<u64>> {
 
 /// `latest` moi hon `current`? Khong doc duoc thi coi la khong moi.
 pub fn ver_newer(latest: &str, current: &str) -> bool {
-    let (Some(a), Some(b)) = (parts(latest), parts(current)) else { return false };
+    let (Some(a), Some(b)) = (parts(latest), parts(current)) else {
+        return false;
+    };
     for i in 0..a.len().max(b.len()) {
         let x = a.get(i).copied().unwrap_or(0);
         let y = b.get(i).copied().unwrap_or(0);

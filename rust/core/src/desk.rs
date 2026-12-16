@@ -36,7 +36,11 @@ impl NowPlaying {
         format!("{}|{}", self.title, self.artist)
     }
     pub fn pos_now(&self, now_ms: i64) -> i64 {
-        if self.playing { self.pos_ms + (now_ms - self.pos_at).max(0) } else { self.pos_ms }
+        if self.playing {
+            self.pos_ms + (now_ms - self.pos_at).max(0)
+        } else {
+            self.pos_ms
+        }
     }
 }
 
@@ -87,7 +91,11 @@ pub trait Player: Send + Sync {
 
 enum Done {
     Thumb(String, Option<Vec<u8>>),
-    Lyrics { key: String, lines: Option<Vec<LrcLine>>, status: String },
+    Lyrics {
+        key: String,
+        lines: Option<Vec<LrcLine>>,
+        status: String,
+    },
     Aod(AodBuilt),
 }
 
@@ -107,6 +115,8 @@ pub struct View {
     pub now: NowPlaying,
     pub source: String,
     pub esp_ver: String,
+    /// Phien ban firmware ESP32 bao qua FWV (trong neu firmware cu).
+    pub esp_fw: String,
     pub land: bool,
     pub vol: i32,
     pub cpu: i32,
@@ -201,7 +211,12 @@ fn log(tag: &str, msg: &str) {
 }
 
 impl Desk {
-    pub fn new(env: Arc<dyn Env>, link: Arc<Link>, settings: Arc<Mutex<Settings>>, players: Vec<Arc<dyn Player>>) -> Desk {
+    pub fn new(
+        env: Arc<dyn Env>,
+        link: Arc<Link>,
+        settings: Arc<Mutex<Settings>>,
+        players: Vec<Arc<dyn Player>>,
+    ) -> Desk {
         let (done_tx, done_rx) = channel();
         Desk {
             env,
@@ -294,6 +309,7 @@ impl Desk {
                 None => self.now.app.clone(),
             },
             esp_ver: self.esp_ver(),
+            esp_fw: self.esp_fw.clone(),
             land: self.land,
             vol: self.vol,
             cpu: self.cpu,
@@ -305,7 +321,10 @@ impl Desk {
             saver_status: self.saver_status.clone(),
             ota_status: self.ota_status.clone(),
             ota_busy: self.ota_busy,
-            lyr_index: self.lyr_lines.as_ref().map_or(-1, |l| crate::lrc::index_at(l, pos)),
+            lyr_index: self
+                .lyr_lines
+                .as_ref()
+                .map_or(-1, |l| crate::lrc::index_at(l, pos)),
             lyr_lines: self.lyr_lines.clone(),
         }
     }
@@ -487,6 +506,11 @@ impl Desk {
     }
 
     // ------------------------------------------------------------ nhac
+    /// Anh bia cua bai `key` (cho giao dien).
+    pub fn cover(&self, key: &str) -> Option<Vec<u8>> {
+        self.thumb(key)
+    }
+
     fn thumb(&self, key: &str) -> Option<Vec<u8>> {
         match self.source {
             Some(_) => {
@@ -517,9 +541,18 @@ impl Desk {
                 self.source = Some(i);
                 if n.key() != self.pl_thumb_key && !self.pl_thumb_busy {
                     self.pl_thumb_busy = true;
-                    let (key, url, env, tx) = (n.key(), n.cover_url.clone(), self.env.clone(), self.done_tx.clone());
+                    let (key, url, env, tx) = (
+                        n.key(),
+                        n.cover_url.clone(),
+                        self.env.clone(),
+                        self.done_tx.clone(),
+                    );
                     self.env.spawn(Box::new(move || {
-                        let b = if url.is_empty() { None } else { env.fetch_bytes(&url) };
+                        let b = if url.is_empty() {
+                            None
+                        } else {
+                            env.fetch_bytes(&url)
+                        };
                         let _ = tx.send(Done::Thumb(key, b));
                     }));
                 }
@@ -539,9 +572,16 @@ impl Desk {
             return;
         }
         let n = &self.now;
-        let line = proto::media_line(&n.title, &n.artist, &n.next_title, &n.next_artist, n.playing);
+        let line = proto::media_line(
+            &n.title,
+            &n.artist,
+            &n.next_title,
+            &n.next_artist,
+            n.playing,
+        );
         if line != self.last_media {
-            self.link.send1(proto::MEDIA, line.as_bytes().to_vec(), Q::Hi);
+            self.link
+                .send1(proto::MEDIA, line.as_bytes().to_vec(), Q::Hi);
             self.last_media = line;
         }
     }
@@ -559,8 +599,16 @@ impl Desk {
             self.cover_wait = false;
             self.cover_frame = self.cover_frame.wrapping_add(1);
             self.link.clear(Q::Bulk);
-            self.link.send(proto::COVER, proto::image_frames(self.cover_frame, None, mtu), Q::Bulk); // xoa anh bai cu
-            self.cover_status = if n.title.is_empty() { "Chưa có bài đang phát".into() } else { "Đang lấy ảnh bìa…".into() };
+            self.link.send(
+                proto::COVER,
+                proto::image_frames(self.cover_frame, None, mtu),
+                Q::Bulk,
+            ); // xoa anh bai cu
+            self.cover_status = if n.title.is_empty() {
+                "Chưa có bài đang phát".into()
+            } else {
+                "Đang lấy ảnh bìa…".into()
+            };
             return;
         }
         if self.cover_done || n.title.is_empty() {
@@ -601,7 +649,11 @@ impl Desk {
         let jpg = self.cover_jpg.as_ref().unwrap();
         self.cover_tries += 1;
         self.cover_frame = self.cover_frame.wrapping_add(1);
-        self.link.send(proto::COVER, proto::image_frames(self.cover_frame, Some(jpg), mtu), Q::Bulk);
+        self.link.send(
+            proto::COVER,
+            proto::image_frames(self.cover_frame, Some(jpg), mtu),
+            Q::Bulk,
+        );
         self.cover_wait = true;
         self.cover_sent_at = now;
         self.cover_status = format!("Đang gửi ảnh bìa ({} KB)", jpg.len() / 1024);
@@ -633,8 +685,13 @@ impl Desk {
                 self.lyr_sent_key = "off".into();
                 self.lyr_key.clear();
                 self.lyr_lines = None;
-                self.link.send1(proto::LYR, proto::lyr_clear(self.lyr_id), Q::Lyr);
-                self.lyr_status = if lyrics_on { String::new() } else { "Đã tắt lời bài hát".into() };
+                self.link
+                    .send1(proto::LYR, proto::lyr_clear(self.lyr_id), Q::Lyr);
+                self.lyr_status = if lyrics_on {
+                    String::new()
+                } else {
+                    "Đã tắt lời bài hát".into()
+                };
             }
             return;
         }
@@ -644,10 +701,16 @@ impl Desk {
             self.lyr_lines = None;
             self.lyr_id = self.lyr_id.wrapping_add(1);
             self.link.clear(Q::Lyr);
-            self.link.send1(proto::LYR, proto::lyr_clear(self.lyr_id), Q::Lyr);
+            self.link
+                .send1(proto::LYR, proto::lyr_clear(self.lyr_id), Q::Lyr);
             self.lyr_sent_key.clear();
             self.lyr_status = "Đang tra lời…".into();
-            let (key, ly, http, tx) = (n.key(), self.lyrics.clone(), self.env.http(), self.done_tx.clone());
+            let (key, ly, http, tx) = (
+                n.key(),
+                self.lyrics.clone(),
+                self.env.http(),
+                self.done_tx.clone(),
+            );
             self.env.spawn(Box::new(move || {
                 let (lines, src) = ly.fetch(http.as_ref(), &n.title, &n.artist, &n.album, n.dur_ms);
                 let status = match &lines {
@@ -663,7 +726,11 @@ impl Desk {
         }
         if self.lyr_sent_key != self.lyr_key {
             let mtu = self.link.mtu();
-            self.link.send(proto::LYR, proto::lyr_all(self.lyr_id, self.lyr_lines.as_ref().unwrap(), mtu), Q::Lyr);
+            self.link.send(
+                proto::LYR,
+                proto::lyr_all(self.lyr_id, self.lyr_lines.as_ref().unwrap(), mtu),
+                Q::Lyr,
+            );
             self.lyr_sent_key = self.lyr_key.clone();
             self.lyr_sync_at = NEVER;
             return;
@@ -672,12 +739,25 @@ impl Desk {
             return;
         }
         let pos = n.pos_now(now);
-        let est = self.lyr_sync_pos + if self.lyr_sync_playing { now - self.lyr_sync_at } else { 0 };
-        if self.lyr_sync_at == NEVER || n.playing != self.lyr_sync_playing || (est - pos).abs() > 350 || now - self.lyr_sync_at > 4000 {
+        let est = self.lyr_sync_pos
+            + if self.lyr_sync_playing {
+                now - self.lyr_sync_at
+            } else {
+                0
+            };
+        if self.lyr_sync_at == NEVER
+            || n.playing != self.lyr_sync_playing
+            || (est - pos).abs() > 350
+            || now - self.lyr_sync_at > 4000
+        {
             self.lyr_sync_at = now;
             self.lyr_sync_pos = pos;
             self.lyr_sync_playing = n.playing;
-            self.link.send1(proto::LYR, proto::lyr_sync(self.lyr_id, pos, n.playing), Q::Lyr);
+            self.link.send1(
+                proto::LYR,
+                proto::lyr_sync(self.lyr_id, pos, n.playing),
+                Q::Lyr,
+            );
         }
     }
 
@@ -692,7 +772,13 @@ impl Desk {
         let s = self.settings.lock().unwrap();
         match s.saver_mode {
             1 => self.env.wallpaper().into_iter().collect(),
-            2 => s.saver_images.iter().filter(|p| std::path::Path::new(p).is_file()).take(20).cloned().collect(),
+            2 => s
+                .saver_images
+                .iter()
+                .filter(|p| std::path::Path::new(p).is_file())
+                .take(20)
+                .cloned()
+                .collect(),
             _ => Vec::new(),
         }
     }
@@ -743,7 +829,8 @@ impl Desk {
             let budget = (if pool_kb > 0 { pool_kb as i64 } else { 2048 }) * 1024 - 64 * 1024;
             let (mut used, mut item, mut skipped) = (0usize, 0u8, 0usize);
             for f in &files {
-                let both = crate::image::fill_file(f, 480, 320, 70_000).and_then(|l| crate::image::fill_file(f, 320, 480, 70_000).map(|p| (l, p)));
+                let both = crate::image::fill_file(f, 480, 320, 70_000)
+                    .and_then(|l| crate::image::fill_file(f, 320, 480, 70_000).map(|p| (l, p)));
                 let Ok((l, p)) = both else {
                     skipped += 1;
                     continue;
@@ -757,7 +844,15 @@ impl Desk {
                 q.push((item, 1u8, p));
                 item += 1;
             }
-            let _ = tx.send(Done::Aod(AodBuilt { sig, mode, sec, q, used, skipped, err: None }));
+            let _ = tx.send(Done::Aod(AodBuilt {
+                sig,
+                mode,
+                sec,
+                q,
+                used,
+                skipped,
+                err: None,
+            }));
         }));
     }
 
@@ -769,7 +864,8 @@ impl Desk {
             return;
         }
         let empty = b.q.is_empty();
-        self.link.cfg(if b.mode == 0 || empty { "DK0" } else { "DK1" });
+        self.link
+            .cfg(if b.mode == 0 || empty { "DK0" } else { "DK1" });
         self.link.cfg(&format!("AS{}", b.sec.clamp(5, 3600)));
         self.link.send1(proto::AOD, proto::aod_clear(), Q::Bulk);
         self.aod_want = b.sig.clone();
@@ -778,7 +874,11 @@ impl Desk {
             self.saver_status = "Màn chờ: đồng hồ".into();
         } else if empty {
             self.aod_sig = b.sig;
-            self.saver_status = if b.mode == 1 { "Không đọc được ảnh nền Windows, dùng đồng hồ".into() } else { "Chưa chọn ảnh, dùng đồng hồ".into() };
+            self.saver_status = if b.mode == 1 {
+                "Không đọc được ảnh nền Windows, dùng đồng hồ".into()
+            } else {
+                "Chưa chọn ảnh, dùng đồng hồ".into()
+            };
         } else {
             self.aod_idx = 0;
             self.aod_tries = 0;
@@ -787,7 +887,11 @@ impl Desk {
                 "Đang gửi ảnh màn chờ 0/{} ({} KB){}",
                 b.q.len(),
                 b.used / 1024,
-                if b.skipped > 0 { format!(", bỏ qua {} ảnh", b.skipped) } else { String::new() }
+                if b.skipped > 0 {
+                    format!(", bỏ qua {} ảnh", b.skipped)
+                } else {
+                    String::new()
+                }
             );
             self.aod_queue = Some(b.q);
         }
@@ -795,7 +899,9 @@ impl Desk {
 
     fn aod_pump(&mut self) {
         let now = self.t();
-        let Some(len) = self.aod_queue.as_ref().map(|q| q.len()) else { return };
+        let Some(len) = self.aod_queue.as_ref().map(|q| q.len()) else {
+            return;
+        };
         if self.aod_wait {
             if now - self.aod_sent_at < 8000 {
                 return;
@@ -829,7 +935,9 @@ impl Desk {
 
     fn aod_ack(&mut self, arg: &str) {
         let p: Vec<&str> = arg.split(':').collect(); // <seq>:<1|0>
-        let Some(len) = self.aod_queue.as_ref().map(|q| q.len()) else { return };
+        let Some(len) = self.aod_queue.as_ref().map(|q| q.len()) else {
+            return;
+        };
         if p.len() < 2 {
             return;
         }
@@ -872,16 +980,27 @@ impl Desk {
         self.ota_busy = true;
         self.ota_status = "Đang chờ ESP32 sẵn sàng…".into();
         self.link.clear(Q::Ota);
-        self.link.send1(proto::OTA, proto::ota_begin(bin.len(), &proto::md5_hex(&bin)), Q::Ota);
-        log("CẬP NHẬT", &format!("Gửi firmware {} KB sang ESP32", bin.len() / 1024));
+        self.link.send1(
+            proto::OTA,
+            proto::ota_begin(bin.len(), &proto::md5_hex(&bin)),
+            Q::Ota,
+        );
+        log(
+            "CẬP NHẬT",
+            &format!("Gửi firmware {} KB sang ESP32", bin.len() / 1024),
+        );
         self.ota_bin = Some(Arc::new(bin));
     }
 
     fn ota_fill(&mut self) {
-        let Some(b) = self.ota_bin.clone() else { return };
+        let Some(b) = self.ota_bin.clone() else {
+            return;
+        };
         let mtu = self.link.mtu();
         let mut list = Vec::new();
-        while self.ota_sent < b.len() && self.ota_sent - self.ota_acked.min(self.ota_sent) < 16 * 1024 {
+        while self.ota_sent < b.len()
+            && self.ota_sent - self.ota_acked.min(self.ota_sent) < 16 * 1024
+        {
             let p = proto::ota_data(&b, self.ota_sent, mtu);
             self.ota_sent += p.len() - 5;
             list.push(p);
@@ -914,7 +1033,10 @@ impl Desk {
             }
             self.ota_ack_at = self.t();
             if len > 0 {
-                self.ota_status = format!("Đang gửi firmware: {}%", self.ota_acked as u64 * 100 / len as u64);
+                self.ota_status = format!(
+                    "Đang gửi firmware: {}%",
+                    self.ota_acked as u64 * 100 / len as u64
+                );
             }
             self.ota_fill();
         } else if m == "OK" {

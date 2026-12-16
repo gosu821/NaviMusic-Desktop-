@@ -29,7 +29,9 @@ pub fn fill_img(img: &DynamicImage, w: u32, h: u32, max_bytes: usize) -> Result<
     if cw <= 0 || ch <= 0 {
         return Err("ảnh rỗng".into());
     }
-    let rgb = img.crop_imm(x as u32, y as u32, cw as u32, ch as u32).to_rgb8();
+    let rgb = img
+        .crop_imm(x as u32, y as u32, cw as u32, ch as u32)
+        .to_rgb8();
     let rs = image::imageops::resize(&rgb, w, h, FilterType::CatmullRom);
     let mut q: u8 = 82;
     loop {

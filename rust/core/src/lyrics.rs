@@ -23,11 +23,20 @@ pub struct Lyrics {
 }
 
 const MX: &str = "https://apic-desktop.musixmatch.com/ws/1.1/";
-const MX_H: &[(&str, &str)] = &[("Cookie", "AWSELB=0; AWSELBCORS=0"), ("Accept", "application/json")];
-const NE_H: &[(&str, &str)] = &[("Referer", "https://music.163.com/"), ("Cookie", "appver=2.0.2; os=pc")];
+const MX_H: &[(&str, &str)] = &[
+    ("Cookie", "AWSELB=0; AWSELBCORS=0"),
+    ("Accept", "application/json"),
+];
+const NE_H: &[(&str, &str)] = &[
+    ("Referer", "https://music.163.com/"),
+    ("Cookie", "appver=2.0.2; os=pc"),
+];
 
 fn now_ms() -> u128 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0)
 }
 fn st<'a>(o: &'a Value, k: &str) -> &'a str {
     o.get(k).and_then(Value::as_str).unwrap_or("")
@@ -40,7 +49,14 @@ fn json(s: &str) -> Result<Value, String> {
 }
 
 impl Lyrics {
-    pub fn fetch(&self, http: &dyn Http, title0: &str, artist0: &str, album: &str, dur_ms: i64) -> Found {
+    pub fn fetch(
+        &self,
+        http: &dyn Http,
+        title0: &str,
+        artist0: &str,
+        album: &str,
+        dur_ms: i64,
+    ) -> Found {
         let title = lrc::clean_title(title0);
         let artist = lrc::clean_artist(artist0);
         if title.trim().is_empty() {
@@ -53,11 +69,23 @@ impl Lyrics {
         let dur_s = dur_ms / 1000;
         let mut best: Option<LrcCand> = None;
         let mut best_sc = -1;
-        type Src<'a> = (&'a str, Box<dyn Fn() -> Result<Option<LrcCand>, String> + 'a>);
+        type Src<'a> = (
+            &'a str,
+            Box<dyn Fn() -> Result<Option<LrcCand>, String> + 'a>,
+        );
         let srcs: Vec<Src> = vec![
-            ("Musixmatch", Box::new(|| self.musixmatch(http, &title, &artist, dur_s))),
-            ("LRCLIB", Box::new(|| lrclib(http, &title, &artist, album, dur_s, dur_ms))),
-            ("NetEase", Box::new(|| netease(http, &title, &artist, dur_ms))),
+            (
+                "Musixmatch",
+                Box::new(|| self.musixmatch(http, &title, &artist, dur_s)),
+            ),
+            (
+                "LRCLIB",
+                Box::new(|| lrclib(http, &title, &artist, album, dur_s, dur_ms)),
+            ),
+            (
+                "NetEase",
+                Box::new(|| netease(http, &title, &artist, dur_ms)),
+            ),
         ];
         for (name, run) in srcs {
             let c = match run() {
@@ -78,7 +106,10 @@ impl Lyrics {
             }
         }
         let res: Found = match best {
-            Some(b) if best_sc >= 45 => (Some(b.lines.into_iter().take(220).collect()), format!("{} · khớp {}%", b.src, best_sc)),
+            Some(b) if best_sc >= 45 => (
+                Some(b.lines.into_iter().take(220).collect()),
+                format!("{} · khớp {}%", b.src, best_sc),
+            ),
             _ => (None, String::new()),
         };
         let mut c = self.cache.lock().unwrap();
@@ -93,17 +124,30 @@ impl Lyrics {
     fn mx_token(&self, http: &dyn Http, force: bool) -> Result<Option<String>, String> {
         {
             let m = self.mx.lock().unwrap();
-            if !force && !m.0.is_empty() && m.1.is_some_and(|t| t.elapsed() < Duration::from_secs(9 * 60)) {
+            if !force
+                && !m.0.is_empty()
+                && m.1
+                    .is_some_and(|t| t.elapsed() < Duration::from_secs(9 * 60))
+            {
                 return Ok(Some(m.0.clone()));
             }
         }
         self.mx.lock().unwrap().0.clear();
-        let url = format!("{MX}token.get?user_language=en&app_id=web-desktop-app-v1.0&t={}", now_ms());
-        let Some(r) = http.get(&url, MX_H)? else { return Ok(None) };
+        let url = format!(
+            "{MX}token.get?user_language=en&app_id=web-desktop-app-v1.0&t={}",
+            now_ms()
+        );
+        let Some(r) = http.get(&url, MX_H)? else {
+            return Ok(None);
+        };
         let d = json(&r)?;
         let m = &d["message"];
         let code = m["header"]["status_code"].as_i64().unwrap_or(0);
-        let t = if code == 200 { m["body"]["user_token"].as_str().unwrap_or("") } else { "" };
+        let t = if code == 200 {
+            m["body"]["user_token"].as_str().unwrap_or("")
+        } else {
+            ""
+        };
         if t.trim().is_empty() || t.starts_with("UpgradedUnitedToken") {
             return Ok(None);
         }
@@ -113,9 +157,17 @@ impl Lyrics {
 
     fn mx_call(&self, http: &dyn Http, ep: &str, q: &str) -> Result<Option<Value>, String> {
         for attempt in 0..2 {
-            let Some(tok) = self.mx_token(http, attempt == 1)? else { return Ok(None) };
-            let url = format!("{MX}{ep}?{q}&app_id=web-desktop-app-v1.0&usertoken={}&t={}", e(&tok), now_ms());
-            let Some(r) = http.get(&url, MX_H)? else { return Ok(None) };
+            let Some(tok) = self.mx_token(http, attempt == 1)? else {
+                return Ok(None);
+            };
+            let url = format!(
+                "{MX}{ep}?{q}&app_id=web-desktop-app-v1.0&usertoken={}&t={}",
+                e(&tok),
+                now_ms()
+            );
+            let Some(r) = http.get(&url, MX_H)? else {
+                return Ok(None);
+            };
             let d = json(&r)?;
             let m = &d["message"];
             let code = m["header"]["status_code"].as_i64().unwrap_or(0);
@@ -132,10 +184,23 @@ impl Lyrics {
         Ok(None)
     }
 
-    fn musixmatch(&self, http: &dyn Http, title: &str, artist: &str, dur_s: i64) -> Result<Option<LrcCand>, String> {
-        let q = format!("q={}&page_size=6&page=1", e(format!("{title} {artist}").trim()));
-        let Some(sb) = self.mx_call(http, "track.search", &q)? else { return Ok(None) };
-        let Some(list) = sb.get("track_list").and_then(Value::as_array) else { return Ok(None) };
+    fn musixmatch(
+        &self,
+        http: &dyn Http,
+        title: &str,
+        artist: &str,
+        dur_s: i64,
+    ) -> Result<Option<LrcCand>, String> {
+        let q = format!(
+            "q={}&page_size=6&page=1",
+            e(format!("{title} {artist}").trim())
+        );
+        let Some(sb) = self.mx_call(http, "track.search", &q)? else {
+            return Ok(None);
+        };
+        let Some(list) = sb.get("track_list").and_then(Value::as_array) else {
+            return Ok(None);
+        };
         let (mut best_id, mut best_len, mut best_sc) = (0i64, 0i64, 0f64);
         for it in list {
             let Some(t) = it.get("track") else { continue };
@@ -143,7 +208,11 @@ impl Lyrics {
                 continue;
             }
             let s_t = lrc::sim(title, st(t, "track_name"));
-            let s_a = if artist.trim().is_empty() { 0.7 } else { lrc::sim(artist, st(t, "artist_name")) };
+            let s_a = if artist.trim().is_empty() {
+                0.7
+            } else {
+                lrc::sim(artist, st(t, "artist_name"))
+            };
             if s_t < 0.7 || s_a < 0.5 {
                 continue;
             }
@@ -161,14 +230,35 @@ impl Lyrics {
         if best_id == 0 {
             return Ok(None);
         }
-        let Some(lb) = self.mx_call(http, "track.subtitle.get", &format!("track_id={best_id}&subtitle_format=lrc"))? else { return Ok(None) };
-        let body = lb.get("subtitle").map(|s| st(s, "subtitle_body")).unwrap_or("");
-        Ok(if body.trim().is_empty() { None } else { lrc::cand(body, "Musixmatch", best_len) })
+        let Some(lb) = self.mx_call(
+            http,
+            "track.subtitle.get",
+            &format!("track_id={best_id}&subtitle_format=lrc"),
+        )?
+        else {
+            return Ok(None);
+        };
+        let body = lb
+            .get("subtitle")
+            .map(|s| st(s, "subtitle_body"))
+            .unwrap_or("");
+        Ok(if body.trim().is_empty() {
+            None
+        } else {
+            lrc::cand(body, "Musixmatch", best_len)
+        })
     }
 }
 
 // ------------------------------------------------------------ LRCLIB
-fn lrclib(http: &dyn Http, title: &str, artist: &str, album: &str, dur_s: i64, dur_ms: i64) -> Result<Option<LrcCand>, String> {
+fn lrclib(
+    http: &dyn Http,
+    title: &str,
+    artist: &str,
+    album: &str,
+    dur_s: i64,
+    dur_ms: i64,
+) -> Result<Option<LrcCand>, String> {
     let b = "https://lrclib.net/api/";
     let mut q = format!("get?track_name={}&artist_name={}", e(title), e(artist));
     if !album.trim().is_empty() {
@@ -186,14 +276,22 @@ fn lrclib(http: &dyn Http, title: &str, artist: &str, album: &str, dur_s: i64, d
     if !artist.trim().is_empty() {
         u += &format!("&artist_name={}", e(artist));
     }
-    let Some(r2) = http.get(&u, &[])? else { return Ok(None) };
+    let Some(r2) = http.get(&u, &[])? else {
+        return Ok(None);
+    };
     let d = json(&r2)?;
-    let Some(arr) = d.as_array() else { return Ok(None) };
+    let Some(arr) = d.as_array() else {
+        return Ok(None);
+    };
     let mut best = None;
     let mut best_d = i64::MAX;
     for o in arr {
         let Some(c) = lrclib_cand(o) else { continue };
-        let dd = if dur_ms > 0 && c.rep_dur_ms > 0 { (c.rep_dur_ms - dur_ms).abs() } else { 0 };
+        let dd = if dur_ms > 0 && c.rep_dur_ms > 0 {
+            (c.rep_dur_ms - dur_ms).abs()
+        } else {
+            0
+        };
         if dur_ms > 0 && dd > 6000 {
             continue;
         }
@@ -218,19 +316,41 @@ fn lrclib_cand(o: &Value) -> Option<LrcCand> {
 }
 
 // ------------------------------------------------------------ NetEase
-fn netease(http: &dyn Http, title: &str, artist: &str, dur_ms: i64) -> Result<Option<LrcCand>, String> {
+fn netease(
+    http: &dyn Http,
+    title: &str,
+    artist: &str,
+    dur_ms: i64,
+) -> Result<Option<LrcCand>, String> {
     let u = format!(
         "https://music.163.com/api/search/get/web?csrf_token=&hlpretag=&hlposttag=&s={}&type=1&offset=0&total=true&limit=8",
         e(format!("{title} {artist}").trim())
     );
-    let Some(sr) = http.get(&u, NE_H)? else { return Ok(None) };
+    let Some(sr) = http.get(&u, NE_H)? else {
+        return Ok(None);
+    };
     let d = json(&sr)?;
-    let Some(songs) = d.get("result").and_then(|r| r.get("songs")).and_then(Value::as_array) else { return Ok(None) };
+    let Some(songs) = d
+        .get("result")
+        .and_then(|r| r.get("songs"))
+        .and_then(Value::as_array)
+    else {
+        return Ok(None);
+    };
     let (mut best_id, mut best_len, mut best_sc) = (0i64, 0i64, 0f64);
     for o in songs {
-        let art = o.get("artists").and_then(Value::as_array).and_then(|a| a.first()).map(|a| st(a, "name")).unwrap_or("");
+        let art = o
+            .get("artists")
+            .and_then(Value::as_array)
+            .and_then(|a| a.first())
+            .map(|a| st(a, "name"))
+            .unwrap_or("");
         let s_t = lrc::sim(title, st(o, "name"));
-        let s_a = if artist.trim().is_empty() { 0.7 } else { lrc::sim(artist, art) };
+        let s_a = if artist.trim().is_empty() {
+            0.7
+        } else {
+            lrc::sim(artist, art)
+        };
         if s_t < 0.7 || s_a < 0.5 {
             continue;
         }
@@ -248,8 +368,18 @@ fn netease(http: &dyn Http, title: &str, artist: &str, dur_ms: i64) -> Result<Op
     if best_id == 0 {
         return Ok(None);
     }
-    let Some(lr) = http.get(&format!("https://music.163.com/api/song/lyric?id={best_id}&lv=1&kv=1&tv=-1"), NE_H)? else { return Ok(None) };
+    let Some(lr) = http.get(
+        &format!("https://music.163.com/api/song/lyric?id={best_id}&lv=1&kv=1&tv=-1"),
+        NE_H,
+    )?
+    else {
+        return Ok(None);
+    };
     let d = json(&lr)?;
     let txt = d.get("lrc").map(|l| st(l, "lyric")).unwrap_or("");
-    Ok(if txt.trim().is_empty() { None } else { lrc::cand(txt, "NetEase", best_len) })
+    Ok(if txt.trim().is_empty() {
+        None
+    } else {
+        lrc::cand(txt, "NetEase", best_len)
+    })
 }

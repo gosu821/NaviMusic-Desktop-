@@ -32,6 +32,12 @@ Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json`.
 - `dotnet publish src/NaviMusicDesktop/NaviMusicDesktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out`
 - GitHub Actions build mỗi lần đẩy lên main và tạo Release `v<Version>`.
 
+### Bản Rust (nhánh `rust-rewrite`, đang thử)
+- Viết lại cùng tính năng bằng Rust: `rust/core` (giao thức BLE, bộ não, lời bài hát, kiểm thử được trên mọi hệ điều hành) và `rust/desktop` (app Windows, giao diện egui).
+- `cd rust`, `cargo test --workspace`, `cargo build --release -p navimusic-desktop`.
+- `NaviMusicDesktop.exe --selftest out.txt` tự kiểm tra trên máy Windows (mạng thật, ytm-rs giả, ESP32 giả), không cần laptop hay ESP32.
+- ytm-rs chỉ được nói chuyện qua WebSocket như một chương trình riêng, không dùng mã nguồn của nó.
+
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
 - **v1.1.1** (2026-12-17): nhan ra ytm-rs 0.4.2 (chua co hang cho) va bao ro, tim ytm-rs ban portable de nut Phat chay

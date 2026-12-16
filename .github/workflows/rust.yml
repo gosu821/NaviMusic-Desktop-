@@ -23,6 +23,41 @@ jobs:
         run: cargo test --workspace --release
       - name: Build exe
         run: cargo build --release -p navimusic-desktop
+      - name: Tu kiem tra tren Windows (mang that, ytm-rs gia, ESP32 gia)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          $p = Start-Process -FilePath target/release/NaviMusicDesktop.exe -ArgumentList '--selftest', "$PWD/out/selftest.txt" -Wait -PassThru
+          Get-Content out/selftest.txt
+          if ($p.ExitCode -ne 0) { throw "selftest loi: $($p.ExitCode)" }
+      - name: Mo cua so that, chup 5 tab
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $exe = "$PWD/target/release/NaviMusicDesktop.exe"
+          foreach ($t in 0..4) {
+            $env:NAVIMUSIC_TAB = "$t"
+            Start-Process -FilePath $exe | Out-Null
+            Start-Sleep -Seconds 10
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD/out/tab$t.png")
+            $running = @(Get-Process NaviMusicDesktop -ErrorAction SilentlyContinue).Count
+            Write-Host "tab $t : $running tien trinh dang chay"
+            Get-Process NaviMusicDesktop -ErrorAction SilentlyContinue | Stop-Process -Force
+            Start-Sleep -Seconds 2
+            if ($running -lt 1) { throw "app tat ngay khi mo (tab $t)" }
+          }
+          $crash = Join-Path $env:APPDATA 'NaviMusicDesktop/crash.log'
+          if (Test-Path $crash) { Get-Content $crash; throw "co crash.log" }
+          Write-Host "Ban cai: $(Test-Path (Join-Path $env:LOCALAPPDATA 'Programs/NaviMusic Desktop/NaviMusicDesktop.exe'))"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: selftest-va-anh-chup
+          path: rust/out/
       - uses: actions/upload-artifact@v4
         with:
           name: NaviMusicDesktop-rust-exe

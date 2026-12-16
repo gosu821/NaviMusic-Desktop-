@@ -14,7 +14,10 @@ pub struct LrcLine {
 
 impl LrcLine {
     pub fn new(t: i64, text: impl Into<String>) -> Self {
-        Self { t, text: text.into() }
+        Self {
+            t,
+            text: text.into(),
+        }
     }
 }
 
@@ -26,7 +29,8 @@ pub struct LrcCand {
     pub rep_dur_ms: i64,
 }
 
-static TS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]").unwrap());
+static TS: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?]").unwrap());
 static ENH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<\d+:\d+(?:[.:]\d+)?>").unwrap());
 static META: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)^(作词|作曲|编曲|制作人?|混音|母带|录音|监制|词|曲|lyrics?|music|composed?|arranged|produced|written)\s*(by)?\s*[:：]").unwrap()
@@ -35,7 +39,8 @@ static WS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
 static TITLE_TAG: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\s*[\(\[][^\)\]]*(official|video|audio|lyric|lyrics|mv|m/v|hd|4k|remaster|visualizer|live)[^\)\]]*[\)\]]").unwrap()
 });
-static FEAT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\s*(feat\.?|ft\.?)\s.*$").unwrap());
+static FEAT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\s*(feat\.?|ft\.?)\s.*$").unwrap());
 static TOPIC: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)\s*-\s*Topic$").unwrap());
 
 pub fn parse(text: &str) -> Vec<LrcLine> {
@@ -67,8 +72,15 @@ pub fn parse(text: &str) -> Vec<LrcLine> {
 
 /// Loi co thoi gian hop le (>= 3 dong, bo dong "tac gia / sang tac").
 pub fn cand(text: &str, src: &str, rep_dur_ms: i64) -> Option<LrcCand> {
-    let l: Vec<_> = parse(text).into_iter().filter(|x| !META.is_match(&x.text)).collect();
-    (l.len() >= 3).then(|| LrcCand { lines: l, src: src.into(), rep_dur_ms })
+    let l: Vec<_> = parse(text)
+        .into_iter()
+        .filter(|x| !META.is_match(&x.text))
+        .collect();
+    (l.len() >= 3).then(|| LrcCand {
+        lines: l,
+        src: src.into(),
+        rep_dur_ms,
+    })
 }
 
 /// Diem 0..100: loi nay co khop bai dang phat (thoi luong) khong.
@@ -82,10 +94,26 @@ pub fn score(c: &LrcCand, dur_ms: i64) -> i32 {
     if dur_ms > 0 {
         if c.rep_dur_ms > 0 {
             let d = (c.rep_dur_ms - dur_ms).abs() / 1000;
-            s -= if d <= 2 { 0 } else if d <= 5 { 10 } else if d <= 10 { 35 } else { 60 };
+            s -= if d <= 2 {
+                0
+            } else if d <= 5 {
+                10
+            } else if d <= 10 {
+                35
+            } else {
+                60
+            };
         }
         let cov = last as f64 / dur_ms as f64;
-        s -= if cov > 1.03 { 60 } else if cov >= 0.80 { 0 } else if cov >= 0.60 { 15 } else { 40 };
+        s -= if cov > 1.03 {
+            60
+        } else if cov >= 0.80 {
+            0
+        } else if cov >= 0.60 {
+            15
+        } else {
+            40
+        };
         if first as f64 > dur_ms as f64 * 0.3 {
             s -= 30;
         }
@@ -102,7 +130,13 @@ pub fn norm(s: &str) -> String {
             continue;
         }
         let c = if ch == 'đ' { 'd' } else { ch };
-        o.push(if c.is_ascii_lowercase() || c.is_ascii_digit() || c == ' ' { c } else { ' ' });
+        o.push(
+            if c.is_ascii_lowercase() || c.is_ascii_digit() || c == ' ' {
+                c
+            } else {
+                ' '
+            },
+        );
     }
     WS.replace_all(&o, " ").trim().to_string()
 }

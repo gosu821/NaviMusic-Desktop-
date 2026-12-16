@@ -1,0 +1,26 @@
+[debug] Command-line config: ['-v', '-f', '140/bestaudio[ext=m4a]', '--print', 'urls', 'https://music.youtube.com/watch?v=L9igl6Q7LM4']
+[debug] Encodings: locale cp1252, fs utf-8, pref cp1252, out cp1252 (No ANSI), error cp1252 (No ANSI), screen cp1252 (No ANSI)
+[debug] yt-dlp version stable@2026.12.12 from yt-dlp/yt-dlp [0a046790f] (win_exe)
+[debug] Python 3.14.11 (CPython AMD64 64bit) - Windows-2025Server-10.0.26100-SP0 (OpenSSL 3.5.10 1 Dec 2026)
+[debug] exe versions: none
+[debug] Optional libraries: Cryptodome-3.24.2, brotli-1.2.1, certifi-2026.11.20, curl_cffi-0.17.0, mutagen-1.48.1, requests-2.34.2, sqlite3-3.50.4, urllib3-2.8.0, websockets-17.4, yt_dlp_ejs-0.9.0
+[debug] JS runtimes: none
+[debug] Proxy map: {}
+[debug] Request Handlers: urllib, requests, websockets, curl_cffi
+[debug] Plugin directories: none
+[debug] Loaded 1748 extractors
+[debug] [youtube] [pot] PO Token Providers: none
+[debug] [youtube] [pot] PO Token Cache Providers: memory
+[debug] [youtube] [pot] PO Token Cache Spec Providers: webpo
+[debug] [youtube] [jsc] JS Challenge Providers: bun (unavailable), deno (unavailable), node (unavailable), quickjs (unavailable)
+[youtube] Extracting URL: https://music.youtube.com/watch?v=L9igl6Q7LM4
+[youtube] L9igl6Q7LM4: Downloading webpage
+WARNING: [youtube] No supported JavaScript runtime could be found. Only deno is enabled by default; to use another runtime add  --js-runtimes RUNTIME[:PATH]  to your command/config. YouTube extraction without a JS runtime has been deprecated, and some formats may be missing. See  https://github.com/yt-dlp/yt-dlp/wiki/EJS  for details on installing one
+[youtube] L9igl6Q7LM4: Downloading visionos player API JSON
+[debug] [youtube] L9igl6Q7LM4: visionos player response playability status: LOGIN_REQUIRED
+WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+ERROR: [youtube] L9igl6Q7LM4: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies  for tips on effectively exporting YouTube cookies
+  File "yt_dlp\extractor\common.py", line 767, in extract
+  File "yt_dlp\extractor\youtube\_video.py", line 4244, in _real_extract
+  File "yt_dlp\extractor\common.py", line 1274, in raise_no_formats
+

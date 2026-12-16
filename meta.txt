@@ -1,0 +1,2 @@
+clientVersion=1.20261213.16.00
+apiKey=yes

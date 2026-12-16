@@ -1,0 +1,130 @@
+vid=L9igl6Q7LM4
++ curl -sSL -o yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe
++ ./yt-dlp.exe --version
+2026.12.12
++ ./yt-dlp.exe --help
++ grep -i -A3 js-runtimes
+    --js-runtimes RUNTIME[:PATH]    Additional JavaScript runtime to enable,
+                                    with an optional location for the runtime
+                                    (either the path to the binary or its
+                                    containing directory). This option can be
+--
+    --no-js-runtimes                Clear JavaScript runtimes to enable,
+                                    including defaults and those provided by
+                                    previous --js-runtimes
+    --remote-components COMPONENT   Remote components to allow yt-dlp to fetch
+                                    when required. This option is currently not
+                                    needed if you are using an official
++ ./yt-dlp.exe -v -f '140/bestaudio[ext=m4a]' --print urls 'https://music.youtube.com/watch?v=L9igl6Q7LM4'
++ tail -25 out/log_nojs.txt
+[debug] Encodings: locale cp1252, fs utf-8, pref cp1252, out cp1252 (No ANSI), error cp1252 (No ANSI), screen cp1252 (No ANSI)
+[debug] yt-dlp version stable@2026.12.12 from yt-dlp/yt-dlp [0a046790f] (win_exe)
+[debug] Python 3.14.11 (CPython AMD64 64bit) - Windows-2025Server-10.0.26100-SP0 (OpenSSL 3.5.10 1 Dec 2026)
+[debug] exe versions: none
+[debug] Optional libraries: Cryptodome-3.24.2, brotli-1.2.1, certifi-2026.11.20, curl_cffi-0.17.0, mutagen-1.48.1, requests-2.34.2, sqlite3-3.50.4, urllib3-2.8.0, websockets-17.4, yt_dlp_ejs-0.9.0
+[debug] JS runtimes: none
+[debug] Proxy map: {}
+[debug] Request Handlers: urllib, requests, websockets, curl_cffi
+[debug] Plugin directories: none
+[debug] Loaded 1748 extractors
+[debug] [youtube] [pot] PO Token Providers: none
+[debug] [youtube] [pot] PO Token Cache Providers: memory
+[debug] [youtube] [pot] PO Token Cache Spec Providers: webpo
+[debug] [youtube] [jsc] JS Challenge Providers: bun (unavailable), deno (unavailable), node (unavailable), quickjs (unavailable)
+[youtube] Extracting URL: https://music.youtube.com/watch?v=L9igl6Q7LM4
+[youtube] L9igl6Q7LM4: Downloading webpage
+WARNING: [youtube] No supported JavaScript runtime could be found. Only deno is enabled by default; to use another runtime add  --js-runtimes RUNTIME[:PATH]  to your command/config. YouTube extraction without a JS runtime has been deprecated, and some formats may be missing. See  https://github.com/yt-dlp/yt-dlp/wiki/EJS  for details on installing one
+[youtube] L9igl6Q7LM4: Downloading visionos player API JSON
+[debug] [youtube] L9igl6Q7LM4: visionos player response playability status: LOGIN_REQUIRED
+WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+ERROR: [youtube] L9igl6Q7LM4: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies  for tips on effectively exporting YouTube cookies
+  File "yt_dlp\extractor\common.py", line 767, in extract
+  File "yt_dlp\extractor\youtube\_video.py", line 4244, in _real_extract
+  File "yt_dlp\extractor\common.py", line 1274, in raise_no_formats
+
++ curl -sSL -o deno.zip https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip
++ unzip -o deno.zip
+probe/ytdlp_probe.sh: line 12: unzip: command not found
++ ./deno.exe --version
+probe/ytdlp_probe.sh: line 13: ./deno.exe: No such file or directory
+++ pwd
++ ./yt-dlp.exe -v --js-runtimes deno:/d/a/NaviMusic-Desktop-/NaviMusic-Desktop-/deno.exe -f '140/bestaudio[ext=m4a]' -J 'https://music.youtube.com/watch?v=L9igl6Q7LM4'
++ tail -25 out/log_js.txt
+[debug] Encodings: locale cp1252, fs utf-8, pref cp1252, out cp1252 (No ANSI), error cp1252 (No ANSI), screen cp1252 (No ANSI)
+[debug] yt-dlp version stable@2026.12.12 from yt-dlp/yt-dlp [0a046790f] (win_exe)
+[debug] Python 3.14.11 (CPython AMD64 64bit) - Windows-2025Server-10.0.26100-SP0 (OpenSSL 3.5.10 1 Dec 2026)
+[debug] exe versions: none
+[debug] Optional libraries: Cryptodome-3.24.2, brotli-1.2.1, certifi-2026.11.20, curl_cffi-0.17.0, mutagen-1.48.1, requests-2.34.2, sqlite3-3.50.4, urllib3-2.8.0, websockets-17.4, yt_dlp_ejs-0.9.0
+[debug] JS runtimes: none
+[debug] Proxy map: {}
+[debug] Request Handlers: urllib, requests, websockets, curl_cffi
+[debug] Plugin directories: none
+[debug] Loaded 1748 extractors
+[debug] [youtube] [pot] PO Token Providers: none
+[debug] [youtube] [pot] PO Token Cache Providers: memory
+[debug] [youtube] [pot] PO Token Cache Spec Providers: webpo
+[debug] [youtube] [jsc] JS Challenge Providers: bun (unavailable), deno (unavailable), node (unavailable), quickjs (unavailable)
+[youtube] Extracting URL: https://music.youtube.com/watch?v=L9igl6Q7LM4
+[youtube] L9igl6Q7LM4: Downloading webpage
+WARNING: [youtube] No supported JavaScript runtime could be found. Only deno is enabled by default; to use another runtime add  --js-runtimes RUNTIME[:PATH]  to your command/config. YouTube extraction without a JS runtime has been deprecated, and some formats may be missing. See  https://github.com/yt-dlp/yt-dlp/wiki/EJS  for details on installing one
+[youtube] L9igl6Q7LM4: Downloading visionos player API JSON
+[debug] [youtube] L9igl6Q7LM4: visionos player response playability status: LOGIN_REQUIRED
+WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+ERROR: [youtube] L9igl6Q7LM4: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies  for tips on effectively exporting YouTube cookies
+  File "yt_dlp\extractor\common.py", line 767, in extract
+  File "yt_dlp\extractor\youtube\_video.py", line 4244, in _real_extract
+  File "yt_dlp\extractor\common.py", line 1274, in raise_no_formats
+
+++ pwd
++ ./yt-dlp.exe --js-runtimes deno:/d/a/NaviMusic-Desktop-/NaviMusic-Desktop-/deno.exe -f '140/bestaudio[ext=m4a]' --print urls 'https://music.youtube.com/watch?v=L9igl6Q7LM4'
+WARNING: [youtube] No supported JavaScript runtime could be found. Only deno is enabled by default; to use another runtime add  --js-runtimes RUNTIME[:PATH]  to your command/config. YouTube extraction without a JS runtime has been deprecated, and some formats may be missing. See  https://github.com/yt-dlp/yt-dlp/wiki/EJS  for details on installing one
+WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+ERROR: [youtube] L9igl6Q7LM4: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies  for tips on effectively exporting YouTube cookies
++ for f in url_nojs.txt url_js.txt
+++ head -1 url_nojs.txt
++ U=
++ echo 'url_nojs.txt: '
+url_nojs.txt: 
++ '[' -n '' ']'
++ '[' -n '' ']'
++ for f in url_nojs.txt url_js.txt
+++ head -1 url_js.txt
++ U=
++ echo 'url_js.txt: '
+url_js.txt: 
++ '[' -n '' ']'
++ '[' -n '' ']'
++ ls -la out
+total 6019
+drwxr-xr-x 1 runneradmin 197121       0 Dec 16 20:35 .
+drwxr-xr-x 1 runneradmin 197121       0 Dec 16 20:35 ..
+-rw-r--r-- 1 runneradmin 197121   23187 Dec 16 20:34 album.json
+-rw-r--r-- 1 runneradmin 197121  399852 Dec 16 20:34 artist.json
+-rw-r--r-- 1 runneradmin 197121 1113047 Dec 16 20:34 charts.json
+-rw-r--r-- 1 runneradmin 197121  886303 Dec 16 20:34 explore.json
+-rw-r--r-- 1 runneradmin 197121  415760 Dec 16 20:34 home.json
+-rw-r--r-- 1 runneradmin 197121    1051 Dec 16 20:34 home_cont.json
+-rw-r--r-- 1 runneradmin 197121    2582 Dec 16 20:35 log_js.txt
+-rw-r--r-- 1 runneradmin 197121    2518 Dec 16 20:34 log_nojs.txt
+-rw-r--r-- 1 runneradmin 197121    3486 Dec 16 20:34 lyrics.json
+-rw-r--r-- 1 runneradmin 197121      44 Dec 16 20:34 meta.txt
+-rw-r--r-- 1 runneradmin 197121  348379 Dec 16 20:34 mood_page.json
+-rw-r--r-- 1 runneradmin 197121   16233 Dec 16 20:34 moods.json
+-rw-r--r-- 1 runneradmin 197121   16233 Dec 16 20:34 moods2.json
+-rw-r--r-- 1 runneradmin 197121  422185 Dec 16 20:34 new_releases.json
+-rw-r--r-- 1 runneradmin 197121   22028 Dec 16 20:34 next.json
+-rw-r--r-- 1 runneradmin 197121  573334 Dec 16 20:34 next_radio.json
+-rw-r--r-- 1 runneradmin 197121  295417 Dec 16 20:34 playlist.json
+-rw-r--r-- 1 runneradmin 197121  298685 Dec 16 20:34 related.json
+-rw-r--r-- 1 runneradmin 197121  219258 Dec 16 20:34 search_all.json
+-rw-r--r-- 1 runneradmin 197121   11506 Dec 16 20:34 search_f0.json
+-rw-r--r-- 1 runneradmin 197121  172312 Dec 16 20:34 search_f1.json
+-rw-r--r-- 1 runneradmin 197121  207586 Dec 16 20:34 search_f2.json
+-rw-r--r-- 1 runneradmin 197121  173714 Dec 16 20:34 search_f3.json
+-rw-r--r-- 1 runneradmin 197121  142111 Dec 16 20:34 search_f4.json
+-rw-r--r-- 1 runneradmin 197121  102175 Dec 16 20:34 search_f5.json
+-rw-r--r-- 1 runneradmin 197121  201719 Dec 16 20:34 search_songs.json
+-rw-r--r-- 1 runneradmin 197121   24668 Dec 16 20:34 suggest.json
+-rw-r--r-- 1 runneradmin 197121      11 Dec 16 20:34 vid.txt
+-rw-r--r-- 1 runneradmin 197121       5 Dec 16 20:35 ytdlp_info.json
+-rw-r--r-- 1 runneradmin 197121    7687 Dec 16 20:35 ytdlp_log.txt

@@ -143,7 +143,12 @@ pub fn sim(a0: &str, b0: &str) -> f64 {
 }
 
 pub fn clean_title(t: &str) -> String {
-    let s = TITLE_TAG.replace_all(t, "");
+    // Uploaders append "| channel | lyrics" after the real title.
+    let head = match t.find(" | ") {
+        Some(i) if i > 0 => &t[..i],
+        _ => t,
+    };
+    let s = TITLE_TAG.replace_all(head, "");
     FEAT.replace(&s, "").trim().to_string()
 }
 
@@ -198,6 +203,7 @@ mod tests {
         assert_eq!(sim("Chúng Ta Của Tương Lai", "chung ta cua tuong lai"), 1.0);
         assert!(sim("abc", "xyz") < 0.2);
         assert_eq!(clean_title("Hello (Official Video) feat. X"), "Hello");
+        assert_eq!(clean_title("Song X - Artist | Cover | lyrics"), "Song X - Artist");
         assert_eq!(clean_artist("Son Tung M-TP - Topic"), "Son Tung M-TP");
         assert_eq!(clean_artist("A & B"), "A");
         assert_eq!(norm("Đen Vâu!"), "den vau");

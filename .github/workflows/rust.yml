@@ -1,0 +1,29 @@
+name: Rust (nhanh rust-rewrite)
+# Chi chay tren nhanh rust-rewrite: build + test ban Rust tren Windows. KHONG phat hanh ban (khong dung Release).
+on:
+  workflow_dispatch:
+  push:
+    branches: [rust-rewrite]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust stable
+        run: rustup update stable --no-self-update; rustup default stable; rustc -V; cargo -V
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - name: Bai test (loi + bo nao voi ESP32 gia)
+        run: cargo test --workspace --release
+      - name: Build exe
+        run: cargo build --release -p navimusic-desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NaviMusicDesktop-rust-exe
+          path: rust/target/release/NaviMusicDesktop.exe

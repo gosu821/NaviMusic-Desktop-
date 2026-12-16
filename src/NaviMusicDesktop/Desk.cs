@@ -24,6 +24,8 @@ namespace NaviMusicDesktop
 
         // ---- trang thai cho giao dien
         public string EspFw = "";
+        /// <summary>Phien ban de hien / so: so ESP32 bao; chua bao ma co kenh OTA => 8.36 (ban OTA dau tien, hay mat tin FWV).</summary>
+        public string EspVer => EspFw.Length > 0 ? EspFw : (Link.Connected && Link.Has(Proto.Ota) ? "8.36" : "");
         public bool Land;
         public int Vol = -1, Cpu = -1, Ram = -1, Bat = -1;
         public bool Chg;
@@ -81,6 +83,8 @@ namespace NaviMusicDesktop
         void OnConnected()
         {
             Link.Cfg("PC1");                                   // ESP32: ket noi nay la laptop => desktop mode
+            Link.Cfg("FV");                                    // hoi phien ban firmware
+            EspFw = "";
             Link.Cfg(Proto.Clock(DateTimeOffset.Now)); clockAt = DateTime.Now;
             lastMedia = ""; coverKey = ""; coverDone = false; lyrSentKey = ""; aodSig = ""; statsSent = ""; statsSentAt = DateTime.MinValue;
             aodQueue = null; OtaReset();

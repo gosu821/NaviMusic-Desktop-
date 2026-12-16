@@ -75,10 +75,10 @@ namespace NaviMusicDesktop
                             if (S.UpdAuto) await InstallAppUpdate(null);
                             else if (S.UpdNotify) tray?.Balloon("Có bản NaviMusic Desktop mới", Updater.App.Tag + ": mở app, tab Cài đặt để cập nhật.");
                         }
-                        else if (Updater.FwNew(Desk.EspFw) && S.UpdNotify)
+                        else if (Updater.FwNew(Desk.EspVer) && S.UpdNotify)
                             tray?.Balloon("Có firmware ESP32 mới", Updater.Fw.Tag + ": mở app, tab Cài đặt để cập nhật ESP32.");
                     }
-                    tray?.SetBadge(Updater.AppNew || Updater.FwNew(Desk.EspFw));
+                    tray?.SetBadge(Updater.AppNew || Updater.FwNew(Desk.EspVer));
                 }
                 await Task.Delay(TimeSpan.FromHours(6));
             }

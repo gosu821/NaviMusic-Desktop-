@@ -12,7 +12,7 @@ App Windows cho màn hình **ESP32-S3 NaviMusic** (JC3248W535, 3,5 inch): biến
 - Lời bài hát chạy theo nhạc, cùng nguồn với app Android (Musixmatch, LRCLIB, NetEase).
 - Thanh trên ESP32 hiện giờ, CPU, RAM, pin laptop.
 - Màn chờ chọn được: đồng hồ, ảnh nền Windows hiện tại, hoặc ảnh tự chọn (tối đa 20 ảnh, trình chiếu, chỉnh thời gian đổi ảnh).
-- Cập nhật từ xa: tự kiểm tra bản mới trên GitHub Release (token chỉ đọc, chỉ lưu trên máy), thông báo, tự tải và cài lại. Cập nhật luôn firmware ESP32 qua Bluetooth từ app này.
+- Cập nhật từ xa: tự kiểm tra bản mới trên GitHub Release (token chỉ đọc, chỉ lưu trên máy), thông báo, tự tải và cài lại. Cập nhật luôn firmware ESP32 qua Bluetooth từ app này. Nút **Nạp file .bin** gửi `firmware_ota.bin` có sẵn trên máy sang ESP32, không cần token.
 - Giao diện kiểu Nothing: chữ ma trận điểm, đen trắng điểm đỏ, sáng / tối / theo Windows.
 
 ## Cài đặt

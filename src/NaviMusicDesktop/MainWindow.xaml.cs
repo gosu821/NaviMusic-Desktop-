@@ -82,7 +82,7 @@ namespace NaviMusicDesktop
             TBatCap.Text = D.Bat < 0 ? "NGUỒN" : (D.Chg ? "PIN % +" : "PIN %");
 
             // ESP32
-            TEsp.Text = con ? "Desktop mode" + (D.EspFw.Length > 0 ? " · v" + D.EspFw : "") : "Chưa kết nối";
+            TEsp.Text = con ? "Desktop mode" + (D.EspFw.Length > 0 ? " · v" + D.EspFw : D.EspVer.Length > 0 ? " · v8.36 (bản cũ)" : " · firmware cũ") : "Chưa kết nối";
 
             // man cho
             TSaver.Text = D.SaverStatus;
@@ -90,13 +90,13 @@ namespace NaviMusicDesktop
 
             // cap nhat
             TVer.Text = "App: " + Updater.Current + (Updater.App != null ? "  ·  mới nhất " + Updater.App.Tag : "") +
-                        "\nESP32: " + (D.EspFw.Length > 0 ? D.EspFw : "?") + (Updater.Fw != null ? "  ·  mới nhất " + Updater.Fw.Tag : "");
+                        "\nESP32: " + (D.EspVer.Length > 0 ? D.EspVer : (con ? "chưa rõ" : "chưa kết nối")) + (Updater.Fw != null ? "  ·  mới nhất " + Updater.Fw.Tag : "");
             TUpd.Text = Updater.LastError.Length > 0 ? "Lỗi: " + Updater.LastError :
                         Updater.CheckedAt == default ? "Chưa kiểm tra" : "Kiểm tra lúc " + Updater.CheckedAt.ToString("HH:mm") +
-                        (Updater.AppNew ? " · có bản app mới" : "") + (Updater.FwNew(D.EspFw) ? " · có firmware mới" : "");
+                        (Updater.AppNew ? " · có bản app mới" : "") + (Updater.FwNew(D.EspVer) ? " · có firmware mới" : "");
             BtnApp.IsEnabled = Updater.AppNew && !updBusy;
             BtnFw.IsEnabled = Updater.Fw != null && Updater.Fw.Url.Length > 0 && con && !updBusy && !D.OtaBusy;
-            UpdDot.Visibility = Updater.AppNew || Updater.FwNew(D.EspFw) ? Visibility.Visible : Visibility.Collapsed;
+            UpdDot.Visibility = Updater.AppNew || Updater.FwNew(D.EspVer) ? Visibility.Visible : Visibility.Collapsed;
             if (D.OtaBusy || D.OtaStatus.Length > 0 && !updBusy) TUpdMsg.Text = D.OtaStatus;
             if (D.OtaBusy) { UpdBar.Visibility = Visibility.Visible; UpdBar.Value = ParsePct(D.OtaStatus); }
             else if (!updBusy) UpdBar.Visibility = Visibility.Collapsed;
@@ -233,7 +233,7 @@ namespace NaviMusicDesktop
         {
             TUpdMsg.Text = "Đang kiểm tra…";
             bool ok = await Updater.Check(S);
-            TUpdMsg.Text = !ok ? "Lỗi: " + Updater.LastError : Updater.AppNew || Updater.FwNew(D.EspFw) ? "Có bản mới" : "Đang dùng bản mới nhất";
+            TUpdMsg.Text = !ok ? "Lỗi: " + Updater.LastError : Updater.AppNew || Updater.FwNew(D.EspVer) ? "Có bản mới" : "Đang dùng bản mới nhất";
         }
 
         async void UpdApp_Click(object s, RoutedEventArgs e)
@@ -242,6 +242,21 @@ namespace NaviMusicDesktop
             updBusy = true; UpdBar.Visibility = Visibility.Visible;
             await App.InstallAppUpdate(m => Dispatcher.Invoke(() => { TUpdMsg.Text = m; UpdBar.Value = ParsePct(m); }));
             updBusy = false;
+        }
+
+        void FwFile_Click(object s, RoutedEventArgs e)
+        {
+            if (!D.Link.Connected) { TUpdMsg.Text = "ESP32 chưa kết nối"; return; }
+            if (!D.Link.Has(NaviMusic.Core.Proto.Ota)) { TUpdMsg.Text = "Firmware trên ESP32 chưa hỗ trợ cập nhật qua Bluetooth: nạp bằng dây 1 lần"; return; }
+            var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Firmware ESP32|*.bin" };
+            if (dlg.ShowDialog(this) != true) return;
+            byte[] bin;
+            try { bin = File.ReadAllBytes(dlg.FileName); } catch (Exception ex) { TUpdMsg.Text = "Không đọc được file: " + ex.Message; return; }
+            if (bin.Length < 100000 || bin[0] != 0xE9) { TUpdMsg.Text = "File không phải firmware ESP32 (dùng firmware_ota.bin)"; return; }
+            var r = MessageBox.Show(this, "Gửi " + Path.GetFileName(dlg.FileName) + " (" + bin.Length / 1024 + " KB) sang ESP32 qua Bluetooth?", "Cập nhật ESP32", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+            if (r != MessageBoxResult.OK) return;
+            UpdBar.Visibility = Visibility.Visible;
+            D.StartFwOta(bin);
         }
 
         async void UpdFw_Click(object s, RoutedEventArgs e)

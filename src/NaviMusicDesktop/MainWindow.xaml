@@ -194,6 +194,7 @@
                                     <Button Style="{StaticResource Pill}" Content="Kiểm tra ngay" Click="Check_Click"/>
                                     <Button x:Name="BtnApp" Style="{StaticResource Solid}" Content="Cập nhật app" Click="UpdApp_Click"/>
                                     <Button x:Name="BtnFw" Style="{StaticResource Pill}" Content="Cập nhật ESP32" Click="UpdFw_Click"/>
+                                    <Button Style="{StaticResource Pill}" Content="Nạp file .bin" Click="FwFile_Click"/>
                                 </WrapPanel>
                                 <ProgressBar x:Name="UpdBar" Style="{StaticResource Bar}" Maximum="100" Margin="0,8,0,6" Visibility="Collapsed"/>
                                 <TextBlock x:Name="TUpdMsg" Style="{StaticResource SubText}"/>

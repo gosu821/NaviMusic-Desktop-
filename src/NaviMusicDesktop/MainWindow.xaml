@@ -1,0 +1,217 @@
+<Window x:Class="NaviMusicDesktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NaviMusicDesktop"
+        Title="NaviMusic Desktop" Width="980" Height="660" MinWidth="820" MinHeight="560"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
+        Background="{DynamicResource Bg}" FontFamily="{StaticResource Ui}">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="56" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+
+    <Grid Margin="22,10,22,18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="56"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Thanh tieu de -->
+        <DockPanel Grid.Row="0" LastChildFill="False" VerticalAlignment="Center">
+            <local:DotMatrix DockPanel.Dock="Left" Text="NAVIMUSIC" Dot="4" Foreground="{DynamicResource Text}" VerticalAlignment="Center"/>
+            <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Fill="{DynamicResource Accent}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+            <Border x:Name="StatusPill" DockPanel.Dock="Left" Margin="18,0,0,0" CornerRadius="14" Padding="12,5" BorderThickness="1" BorderBrush="{DynamicResource Line}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="StatusText" Text="Đang tìm ESP32…" Style="{StaticResource Sub}" Foreground="{DynamicResource Text}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+            <Button DockPanel.Dock="Right" Style="{StaticResource Chrome}" Content="&#xE8BB;" Click="Close_Click" ToolTip="Thu xuống khay" WindowChrome.IsHitTestVisibleInChrome="True"/>
+            <Button DockPanel.Dock="Right" Style="{StaticResource Chrome}" Content="&#xE921;" Click="Min_Click" ToolTip="Thu nhỏ" WindowChrome.IsHitTestVisibleInChrome="True"/>
+            <Button DockPanel.Dock="Right" x:Name="ThemeBtn" Style="{StaticResource Chrome}" Content="&#xE706;" Click="Theme_Click" ToolTip="Sáng / Tối" WindowChrome.IsHitTestVisibleInChrome="True"/>
+        </DockPanel>
+
+        <!-- Tab -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="6,6,0,10">
+            <RadioButton x:Name="TabMusic" Style="{StaticResource Tab}" Content="NHẠC" IsChecked="True" Checked="Tab_Checked"/>
+            <RadioButton x:Name="TabSaver" Style="{StaticResource Tab}" Content="MÀN CHỜ" Checked="Tab_Checked"/>
+            <RadioButton x:Name="TabSet" Style="{StaticResource Tab}" Content="CÀI ĐẶT" Checked="Tab_Checked"/>
+            <RadioButton x:Name="TabLog" Style="{StaticResource Tab}" Content="NHẬT KÝ" Checked="Tab_Checked"/>
+            <Ellipse x:Name="UpdDot" Width="8" Height="8" Fill="{DynamicResource Accent}" Margin="-14,-14,0,0" Visibility="Collapsed"/>
+        </StackPanel>
+
+        <Grid Grid.Row="2">
+            <!-- ================= NHAC ================= -->
+            <Grid x:Name="PageMusic">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="300"/>
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Card}" Grid.Column="0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Width="230" Height="230" CornerRadius="16" Background="{DynamicResource Card2}" VerticalAlignment="Top" ClipToBounds="True">
+                            <Grid>
+                                <local:DotMatrix Text="+" Dot="6" Foreground="{DynamicResource Sub}" Ghost="False" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <Border CornerRadius="16">
+                                    <Border.Background>
+                                        <ImageBrush x:Name="CoverBrush" Stretch="UniformToFill"/>
+                                    </Border.Background>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="24,4,0,0">
+                            <TextBlock Style="{StaticResource Cap}" Text="ĐANG PHÁT"/>
+                            <TextBlock x:Name="TTitle" Style="{StaticResource H1}" Text="Chưa có bài"/>
+                            <TextBlock x:Name="TArtist" Style="{StaticResource Body}" Foreground="{DynamicResource Sub}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                            <TextBlock x:Name="TApp" Style="{StaticResource Cap}" Margin="0,6,0,0"/>
+                            <ProgressBar x:Name="PBar" Style="{StaticResource Bar}" Margin="0,18,0,6" Maximum="1000"/>
+                            <DockPanel>
+                                <TextBlock x:Name="TPos" Style="{StaticResource Cap}" Text="0:00"/>
+                                <TextBlock x:Name="TDur" Style="{StaticResource Cap}" Text="0:00" HorizontalAlignment="Right"/>
+                            </DockPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Style="{StaticResource Round}" Content="&#xE892;" Click="Prev_Click" ToolTip="Bài trước"/>
+                                <Button x:Name="PlayBtn" Style="{StaticResource Round}" Width="64" Height="64" Margin="14,0" Background="{DynamicResource Text}" Foreground="{DynamicResource OnText}" Content="&#xE768;" Click="Play_Click" ToolTip="Phát / Dừng"/>
+                                <Button Style="{StaticResource Round}" Content="&#xE893;" Click="Next_Click" ToolTip="Bài sau"/>
+                            </StackPanel>
+                            <DockPanel Margin="0,22,0,0">
+                                <TextBlock DockPanel.Dock="Left" Style="{StaticResource Cap}" Text="ÂM LƯỢNG" Width="80" Margin="0,2,0,0"/>
+                                <TextBlock x:Name="TVol" DockPanel.Dock="Right" Style="{StaticResource Cap}" Width="36" TextAlignment="Right" Margin="0,2,0,0"/>
+                                <Slider x:Name="VolSlider" Minimum="0" Maximum="100" Foreground="{DynamicResource Accent}" ValueChanged="Vol_Changed" PreviewMouseUp="Vol_Up"/>
+                            </DockPanel>
+                            <TextBlock x:Name="TLyr" Style="{StaticResource Sub}" Margin="0,10,0,0"/>
+                            <TextBlock x:Name="TCover" Style="{StaticResource Sub}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <StackPanel Grid.Column="1">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Cap}" Text="GIỜ"/>
+                            <local:DotMatrix x:Name="DClock" Text="00:00" Dot="7" Foreground="{DynamicResource Text}"/>
+                            <TextBlock x:Name="TDate" Style="{StaticResource Sub}" Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Cap}" Text="MÁY TÍNH"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <local:DotMatrix x:Name="DCpu" Text="--" Dot="3.4" Foreground="{DynamicResource Text}"/>
+                                    <TextBlock Style="{StaticResource Cap}" Text="CPU" Margin="0,6,0,0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1">
+                                    <local:DotMatrix x:Name="DRam" Text="--" Dot="3.4" Foreground="{DynamicResource Text}"/>
+                                    <TextBlock Style="{StaticResource Cap}" Text="RAM" Margin="0,6,0,0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <local:DotMatrix x:Name="DBat" Text="--" Dot="3.4" Foreground="{DynamicResource Text}"/>
+                                    <TextBlock x:Name="TBatCap" Style="{StaticResource Cap}" Text="PIN" Margin="0,6,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Cap}" Text="ESP32"/>
+                            <TextBlock x:Name="TEsp" Style="{StaticResource Body}"/>
+                            <TextBlock x:Name="TEsp2" Style="{StaticResource Sub}" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- ================= MAN CHO ================= -->
+            <ScrollViewer x:Name="PageSaver" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Cap}" Text="MÀN CHỜ TRÊN ESP32 (DESKTOP MODE)"/>
+                            <RadioButton x:Name="SvClock" Style="{StaticResource Choice}" GroupName="sv" Content="Đồng hồ" Checked="Saver_Checked"/>
+                            <RadioButton x:Name="SvWall" Style="{StaticResource Choice}" GroupName="sv" Content="Ảnh nền Windows hiện tại" Checked="Saver_Checked"/>
+                            <RadioButton x:Name="SvCustom" Style="{StaticResource Choice}" GroupName="sv" Content="Ảnh tự chọn (trình chiếu)" Checked="Saver_Checked"/>
+                            <DockPanel Margin="0,8,0,0">
+                                <TextBlock DockPanel.Dock="Left" Style="{StaticResource Body}" Text="Đổi ảnh sau" Width="110" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TSec" DockPanel.Dock="Right" Style="{StaticResource Cap}" Width="60" TextAlignment="Right" Margin="0,4,0,0"/>
+                                <Slider x:Name="SecSlider" Minimum="10" Maximum="600" TickFrequency="10" IsSnapToTickEnabled="True" ValueChanged="Sec_Changed" PreviewMouseUp="Sec_Up" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock x:Name="TSaver" Style="{StaticResource Sub}" Margin="0,8,0,0"/>
+                            <WrapPanel Margin="0,12,0,0">
+                                <Button Style="{StaticResource Pill}" Content="Gửi lại lên ESP32" Click="SaverResend_Click"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" x:Name="CustomCard">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Cap}" Text="ẢNH TỰ CHỌN (TỐI ĐA 20)"/>
+                            <WrapPanel>
+                                <Button Style="{StaticResource Solid}" Content="Thêm ảnh" Click="AddImg_Click"/>
+                                <Button Style="{StaticResource Pill}" Content="Xóa hết" Click="ClearImg_Click"/>
+                            </WrapPanel>
+                            <WrapPanel x:Name="ImgList" Margin="0,8,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ================= CAI DAT ================= -->
+            <ScrollViewer x:Name="PageSet" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Cap}" Text="GIAO DIỆN"/>
+                                <RadioButton x:Name="ThLight" Style="{StaticResource Choice}" GroupName="th" Content="Sáng" Checked="ThemeOpt_Checked"/>
+                                <RadioButton x:Name="ThDark" Style="{StaticResource Choice}" GroupName="th" Content="Tối" Checked="ThemeOpt_Checked"/>
+                                <RadioButton x:Name="ThSys" Style="{StaticResource Choice}" GroupName="th" Content="Theo Windows" Checked="ThemeOpt_Checked"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Cap}" Text="CHUNG"/>
+                                <CheckBox x:Name="SwAuto" Style="{StaticResource Switch}" Content="Khởi động cùng Windows" Click="Sw_Click"/>
+                                <CheckBox x:Name="SwLyr" Style="{StaticResource Switch}" Content="Lời bài hát trên ESP32" Click="Sw_Click"/>
+                                <TextBlock Style="{StaticResource Sub}" Text="Đóng cửa sổ: app vẫn chạy ở khay hệ thống. Thoát hẳn: chuột phải biểu tượng ở khay, chọn Thoát."/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Cap}" Text="CẬP NHẬT"/>
+                                <TextBlock x:Name="TVer" Style="{StaticResource Body}"/>
+                                <TextBlock x:Name="TUpd" Style="{StaticResource Sub}" Margin="0,4,0,12"/>
+                                <TextBlock Style="{StaticResource Sub}" Text="Token GitHub (chỉ đọc, chỉ lưu trên máy này):" Margin="0,0,0,6"/>
+                                <PasswordBox x:Name="Tok" Style="{StaticResource Field}" PasswordChanged="Tok_Changed"/>
+                                <CheckBox x:Name="SwChk" Style="{StaticResource Switch}" Content="Tự kiểm tra bản mới" Click="Sw_Click"/>
+                                <CheckBox x:Name="SwNoti" Style="{StaticResource Switch}" Content="Thông báo khi có bản mới" Click="Sw_Click"/>
+                                <CheckBox x:Name="SwAutoUpd" Style="{StaticResource Switch}" Content="Tự cập nhật app" Click="Sw_Click"/>
+                                <WrapPanel Margin="0,4,0,0">
+                                    <Button Style="{StaticResource Pill}" Content="Kiểm tra ngay" Click="Check_Click"/>
+                                    <Button x:Name="BtnApp" Style="{StaticResource Solid}" Content="Cập nhật app" Click="UpdApp_Click"/>
+                                    <Button x:Name="BtnFw" Style="{StaticResource Pill}" Content="Cập nhật ESP32" Click="UpdFw_Click"/>
+                                </WrapPanel>
+                                <ProgressBar x:Name="UpdBar" Style="{StaticResource Bar}" Maximum="100" Margin="0,8,0,6" Visibility="Collapsed"/>
+                                <TextBlock x:Name="TUpdMsg" Style="{StaticResource Sub}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+
+            <!-- ================= NHAT KY ================= -->
+            <Border x:Name="PageLog" Style="{StaticResource Card}" Visibility="Collapsed">
+                <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto">
+                    <TextBlock x:Name="TLog" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{DynamicResource Text}" TextWrapping="Wrap"/>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

@@ -1,0 +1,35 @@
+# NaviMusic Desktop (Windows)
+
+App Windows cho màn hình **ESP32-S3 NaviMusic** (JC3248W535, 3,5 inch): biến ESP32 trên bàn thành màn phụ của laptop qua **Bluetooth LE** (desktop mode).
+
+- Firmware ESP32: [gosu821/NaviMusicESP32-S3](https://github.com/gosu821/NaviMusicESP32-S3) (từ v8.37)
+- App Android: [gosu821/NaviMusic-APK](https://github.com/gosu821/NaviMusic-APK) (từ v8.45)
+
+## Tính năng
+- Chạy nền ở khay hệ thống, tự khởi động cùng Windows, tự tìm và nối ESP32.
+- Điện thoại và laptop nối ESP32 cùng lúc: laptop lo phần nhạc, điện thoại vẫn lo cuộc gọi, thông báo, bản đồ, cảnh báo tốc độ.
+- Nhạc từ mọi trình phát trên Windows (Spotify, trình duyệt, Apple Music, ...): tên bài, ca sĩ, ảnh bìa, thời gian. Nút và cử chỉ trên ESP32 điều khiển phát / dừng, bài trước / sau, âm lượng Windows.
+- Lời bài hát chạy theo nhạc, cùng nguồn với app Android (Musixmatch, LRCLIB, NetEase).
+- Thanh trên ESP32 hiện giờ, CPU, RAM, pin laptop.
+- Màn chờ chọn được: đồng hồ, ảnh nền Windows hiện tại, hoặc ảnh tự chọn (tối đa 20 ảnh, trình chiếu, chỉnh thời gian đổi ảnh).
+- Cập nhật từ xa: tự kiểm tra bản mới trên GitHub Release (token chỉ đọc, chỉ lưu trên máy), thông báo, tự tải và cài lại. Cập nhật luôn firmware ESP32 qua Bluetooth từ app này.
+- Giao diện kiểu Nothing: chữ ma trận điểm, đen trắng điểm đỏ, sáng / tối / theo Windows.
+
+## Cài đặt
+1. Vào **Releases**, tải `NaviMusicDesktop.exe` (1 file, không cần cài .NET).
+2. Chạy file. Windows SmartScreen có thể cảnh báo vì file chưa ký: bấm **More info** rồi **Run anyway**.
+3. Bật Bluetooth trên laptop, bật ESP32 ở gần. App tự tìm và nối (không cần ghép đôi trong Cài đặt Windows).
+4. Tab **Cài đặt**: dán token GitHub chỉ đọc (fine-grained, quyền Contents: Read cho 2 repo NaviMusic-Desktop- và NaviMusicESP32-S3) để nhận bản cập nhật.
+
+Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json`.
+
+## Build
+- .NET 8 SDK, Windows 10 19041 trở lên.
+- `dotnet run --project tests/ProtoTests` (bài thử giao thức BLE, lời bài hát, phiên bản).
+- `dotnet publish src/NaviMusicDesktop/NaviMusicDesktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out`
+- GitHub Actions build mỗi lần đẩy lên main và tạo Release `v<Version>`.
+
+## Bản mới nhất
+<!-- CHANGELOG:START -->
+- (chua co)
+<!-- CHANGELOG:END -->

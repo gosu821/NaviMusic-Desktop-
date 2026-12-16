@@ -1,0 +1,42 @@
+name: Build NaviMusicDesktop.exe
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md', 'CLAUDE.md', 'docs/**']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Bai thu giao thuc (tests/ProtoTests)
+        run: dotnet run --project tests/ProtoTests/ProtoTests.csproj -c Release
+      - name: Build exe (1 file, khong can cai .NET)
+        run: dotnet publish src/NaviMusicDesktop/NaviMusicDesktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NaviMusicDesktop-exe
+          path: out/NaviMusicDesktop.exe
+      # Moi lan day len main: phat hanh ban theo <Version> trong csproj (app tu cap nhat doc ban nay)
+      - name: Phat hanh GitHub Release
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(sed -n 's/.*<Version>\(.*\)<\/Version>.*/\1/p' src/NaviMusicDesktop/NaviMusicDesktop.csproj | head -1)
+          [ -n "$VER" ] || { echo "Khong doc duoc Version"; exit 1; }
+          TAG="v$VER"
+          cp out/NaviMusicDesktop.exe NaviMusicDesktop.exe
+          git log -1 --format=%B > notes.txt
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" NaviMusicDesktop.exe --clobber
+            gh release edit "$TAG" --notes-file notes.txt --latest
+          else
+            gh release create "$TAG" NaviMusicDesktop.exe --title "NaviMusic Desktop $TAG" --notes-file notes.txt --target "$GITHUB_SHA" --latest
+          fi

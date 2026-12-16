@@ -30,17 +30,27 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 static START: LazyLock<Instant> = LazyLock::new(Instant::now);
 
-/// Moi luong dung COM/WinRT goi mot lan (khong sao neu da khoi tao).
-pub fn com_init() {
-    thread_local!(static DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
-    DONE.with(|d| {
+thread_local!(static COM_DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+
+fn com_init_mode(mode: windows::Win32::System::Com::COINIT) {
+    COM_DONE.with(|d| {
         if !d.get() {
             unsafe {
-                let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+                let _ = CoInitializeEx(None, mode);
             }
             d.set(true);
         }
     });
+}
+
+/// Moi luong nen dung COM/WinRT goi mot lan (MTA; khong sao neu da khoi tao).
+pub fn com_init() {
+    com_init_mode(COINIT_MULTITHREADED);
+}
+
+/// Luong chinh (cua so) phai la STA: winit goi OleInitialize, se loi neu luong da la MTA.
+pub fn com_init_ui() {
+    com_init_mode(windows::Win32::System::Com::COINIT_APARTMENTTHREADED);
 }
 
 pub fn mono_ms() -> i64 {

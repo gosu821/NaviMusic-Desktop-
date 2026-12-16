@@ -135,7 +135,7 @@ mod app {
     }
 
     pub fn run() {
-        sys::com_init();
+        sys::com_init_ui();
         log::set_clock(|| chrono::Local::now().format("%H:%M:%S").to_string());
         let args: Vec<String> = std::env::args().skip(1).collect();
         // Tu kiem tra tren may CI: khong cai dat, khong mo cua so, khong hien hop thoai.

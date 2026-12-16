@@ -72,9 +72,9 @@
     <Style x:Key="Round" TargetType="Button">
         <Setter Property="Foreground" Value="{DynamicResource Text}"/>
         <Setter Property="Background" Value="{DynamicResource Card2}"/>
-        <Setter Property="Width" Value="52"/>
-        <Setter Property="Height" Value="52"/>
-        <Setter Property="FontSize" Value="18"/>
+        <Setter Property="Width" Value="38"/>
+        <Setter Property="Height" Value="38"/>
+        <Setter Property="FontSize" Value="13"/>
         <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
@@ -93,9 +93,9 @@
         </Setter>
     </Style>
     <Style x:Key="Chrome" TargetType="Button" BasedOn="{StaticResource Round}">
-        <Setter Property="Width" Value="34"/>
-        <Setter Property="Height" Value="34"/>
-        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Width" Value="30"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="FontSize" Value="10"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Margin" Value="4,0,0,0"/>
     </Style>

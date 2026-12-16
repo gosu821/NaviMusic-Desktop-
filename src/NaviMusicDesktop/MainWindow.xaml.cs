@@ -61,8 +61,7 @@ namespace NaviMusicDesktop
             PlayBtn.Content = n.Playing ? "" : "";
             if (DateTime.Now - volAt > TimeSpan.FromSeconds(1.5) && D.Vol >= 0) { loading = true; VolSlider.Value = D.Vol; loading = false; }
             TVol.Text = D.Vol >= 0 ? D.Vol + "%" : "";
-            TLyr.Text = D.LyrStatus.Length > 0 ? "Lời: " + D.LyrStatus : "";
-            TCover.Text = D.CoverStatus.Length > 0 ? "Ảnh bìa: " + D.CoverStatus : "";
+            TLyr.Text = D.LyrLines != null ? "LỜI · " + D.LyrLines.Count + " DÒNG" : "";
             if (coverKeyShown != n.Key)
             {
                 var th = D.Media.Thumb(n.Key);
@@ -83,8 +82,7 @@ namespace NaviMusicDesktop
             TBatCap.Text = D.Bat < 0 ? "NGUỒN" : (D.Chg ? "PIN % +" : "PIN %");
 
             // ESP32
-            TEsp.Text = con ? D.Link.DeviceName + (D.EspFw.Length > 0 ? " · firmware " + D.EspFw : "") : "Chưa kết nối";
-            TEsp2.Text = con ? "Desktop mode đang bật: nhạc, ảnh bìa, lời bài hát và màn chờ lấy từ máy này. Điện thoại vẫn lo cuộc gọi, thông báo, bản đồ." : "Bật ESP32 gần máy. App tự tìm và nối qua Bluetooth.";
+            TEsp.Text = con ? "Desktop mode" + (D.EspFw.Length > 0 ? " · v" + D.EspFw : "") : "Chưa kết nối";
 
             // man cho
             TSaver.Text = D.SaverStatus;

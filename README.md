@@ -31,5 +31,5 @@ Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json`.
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- **v1.0.2** (2026-12-16): sua chu ma tran diem (gio, CPU, RAM, pin) bi tran khung
+- **v1.0.3** (2026-12-16): nut nho gon hon, bot dong giai thich
 <!-- CHANGELOG:END -->

@@ -31,5 +31,5 @@ Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json`.
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- (chua co)
+- **v1.0.0** (2026-12-16): NaviMusic Desktop cho Windows (desktop mode ESP32 qua BLE, nhac, loi, man cho, OTA, giao dien Nothing)
 <!-- CHANGELOG:END -->

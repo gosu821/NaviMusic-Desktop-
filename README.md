@@ -2,35 +2,39 @@
 
 # NaviMusic Desktop (Windows)
 
-App Windows cho màn hình **ESP32-S3 NaviMusic** (JC3248W535, 3,5 inch): biến ESP32 trên bàn thành màn phụ của laptop qua **Bluetooth LE** (desktop mode).
+App Windows nghe YouTube Music và điều khiển màn hình **ESP32-S3 NaviMusic** (JC3248W535, 3,5 inch): biến ESP32 trên bàn thành màn phụ của laptop qua **Bluetooth LE** (desktop mode).
 
 - Firmware ESP32: [gosu821/NaviMusicESP32-S3](https://github.com/gosu821/NaviMusicESP32-S3) (từ v8.37)
 - App Android: [gosu821/NaviMusic-APK](https://github.com/gosu821/NaviMusic-APK) (từ v8.45)
 
 ## Tính năng
-- Chạy nền ở khay hệ thống, tự khởi động cùng Windows, tự tìm và nối ESP32.
+- **Tab nhạc YouTube Music ngay trong app** (bản 2.0, viết lại bằng Rust): Trang chủ, Khám phá, Bảng xếp hạng, Tâm trạng và thể loại, Bản phát hành mới; tìm bài, nghệ sĩ, đĩa nhạc, danh sách phát (có gợi ý khi gõ, lọc theo loại); trang nghệ sĩ, đĩa nhạc, danh sách phát với nút Phát, Trộn bài, Radio.
+- **App tự phát nhạc**, không cần ytm-rs hay trình duyệt: hàng chờ Tiếp theo (bấm để chuyển bài, chuột phải để đưa lên / xuống / bỏ), Phát tiếp theo, Thêm vào hàng chờ, trộn bài, lặp lại (tắt / cả danh sách / một bài), tự phát bài tương tự khi hết hàng chờ, tua, âm lượng riêng, phím Space để phát / dừng. Nhớ hàng chờ và vị trí khi tắt app.
+- Lời bài hát chạy theo nhạc trong app (bấm một dòng để tua tới), màn **Đang phát** ảnh bìa lớn và lời.
+- Chỉ phát trực tuyến, không lưu nhạc về máy. Luồng âm thanh lấy bằng yt-dlp và deno (chương trình riêng, app tự tải lần đầu, nút Cập nhật yt-dlp trong Cài đặt). Khi YouTube đòi xác minh, có thể chọn dùng đăng nhập YouTube của trình duyệt.
+- ESP32 desktop mode qua **Bluetooth LE**: tên bài, ca sĩ, **bài tiếp theo** (lấy từ hàng chờ của app), ảnh bìa, lời bài hát chạy theo nhạc. Nút và cử chỉ trên ESP32 điều khiển phát / dừng, bài trước / sau của app, âm lượng Windows.
+- Vẫn nhận nhạc từ trình phát khác trên Windows (Spotify, trình duyệt, ...) khi app không phát.
 - Điện thoại và laptop nối ESP32 cùng lúc: laptop lo phần nhạc, điện thoại vẫn lo cuộc gọi, thông báo, bản đồ, cảnh báo tốc độ.
-- Nhạc từ mọi trình phát trên Windows (Spotify, trình duyệt, Apple Music, ...): tên bài, ca sĩ, ảnh bìa, thời gian. Nút và cử chỉ trên ESP32 điều khiển phát / dừng, bài trước / sau, âm lượng Windows.
-- Tích hợp [ytm-rs](https://github.com/grapedjuice/ytm-rs): tab **Tìm nhạc** tìm bài trên YouTube Music, bấm là ytm-rs phát ngay hoặc thêm vào sau bài đang phát; xem và bấm danh sách **Tiếp theo**. Khi nghe bằng ytm-rs, ESP32 hiện cả bài tiếp theo như bên điện thoại (cần bật trong ytm-rs: Settings › Connections › Stream Deck). Tiếp theo và Thêm vào hàng chờ cần ytm-rs 0.4.3 nightly trở lên; bản 0.4.2 vẫn tìm, phát, dừng, chuyển bài được.
-- Lời bài hát chạy theo nhạc, cùng nguồn với app Android (Musixmatch, LRCLIB, NetEase).
-- Thanh trên ESP32 hiện giờ, CPU, RAM, pin laptop.
-- Màn chờ chọn được: đồng hồ, ảnh nền Windows hiện tại, hoặc ảnh tự chọn (tối đa 20 ảnh, trình chiếu, chỉnh thời gian đổi ảnh).
-- Cập nhật từ xa: tự kiểm tra bản mới trên GitHub Release (token chỉ đọc, chỉ lưu trên máy), thông báo, tự tải và cài lại. Cập nhật luôn firmware ESP32 qua Bluetooth từ app này. Nút **Nạp file .bin** gửi `firmware_ota.bin` có sẵn trên máy sang ESP32, không cần token.
+- Mục **ESP32 và màn chờ** gộp: trạng thái kết nối, phiên bản firmware, giờ, CPU, RAM, pin; màn chờ chọn được đồng hồ, ảnh nền Windows hoặc ảnh tự chọn (tối đa 20 ảnh, chỉnh thời gian đổi ảnh); bật / tắt lời trên ESP32; âm lượng laptop.
+- Chạy nền ở khay hệ thống, tự khởi động cùng Windows, tự cài vào Programs và tạo lối tắt có icon.
+- Cập nhật từ xa: tự kiểm tra bản mới trên GitHub Release (token chỉ đọc, chỉ lưu trên máy), tự tải và cài lại. Cập nhật firmware ESP32 qua Bluetooth, hoặc **Nạp file .bin** có sẵn trên máy.
 - Giao diện kiểu Nothing: chữ ma trận điểm, đen trắng điểm đỏ, sáng / tối / theo Windows.
 
 ## Cài đặt
-1. Vào **Releases**, tải `NaviMusicDesktop.exe` (1 file, không cần cài .NET).
-2. Chạy file. Lần đầu app tự cài vào `%LOCALAPPDATA%\Programs\NaviMusic Desktop` và tạo lối tắt có icon ngoài Desktop và trong Start Menu. Windows SmartScreen có thể cảnh báo vì file chưa ký: bấm **More info** rồi **Run anyway**.
-3. Bật Bluetooth trên laptop, bật ESP32 ở gần. App tự tìm và nối (không cần ghép đôi trong Cài đặt Windows).
-4. Tab **Cài đặt**: dán token GitHub chỉ đọc (fine-grained, quyền Contents: Read cho 2 repo NaviMusic-Desktop- và NaviMusicESP32-S3) để nhận bản cập nhật.
+1. Vào **Releases**, tải `NaviMusicDesktop.exe` (1 file). Máy đang chạy bản 1.x sẽ tự cập nhật lên 2.0.
+2. Chạy file. Lần đầu app tự cài vào `%LOCALAPPDATA%\Programs\NaviMusic Desktop` và tạo lối tắt ngoài Desktop và trong Start Menu. Windows SmartScreen có thể cảnh báo vì file chưa ký: bấm **More info** rồi **Run anyway**.
+3. Bài đầu tiên phát lâu hơn một chút vì app tải yt-dlp và deno vào `%LOCALAPPDATA%\NaviMusic Desktop\tools`. Nếu app báo YouTube yêu cầu xác minh: **Cài đặt › Phát nhạc**, chọn trình duyệt đã đăng nhập YouTube (Firefox ổn định nhất).
+4. Bật Bluetooth trên laptop, bật ESP32 ở gần. App tự tìm và nối (không cần ghép đôi trong Cài đặt Windows).
+5. **Cài đặt**: dán token GitHub chỉ đọc (fine-grained, quyền Contents: Read cho 2 repo NaviMusic-Desktop- và NaviMusicESP32-S3) để nhận bản cập nhật.
 
-Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json`.
+Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json` (giữ nguyên từ bản 1.x).
 
 ## Build
-- .NET 8 SDK, Windows 10 19041 trở lên.
-- `dotnet run --project tests/ProtoTests` (bài thử giao thức BLE, lời bài hát, phiên bản).
-- `dotnet publish src/NaviMusicDesktop/NaviMusicDesktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out`
-- GitHub Actions build mỗi lần đẩy lên main và tạo Release `v<Version>`.
+- Rust stable (edition 2024). Phiên bản app nằm ở `version` trong `Cargo.toml`.
+- `cargo test --lib` (giao thức BLE, lời bài hát, trang YouTube Music đã lưu, hàng chờ, luồng nhạc, giải mã AAC).
+- `cargo test --lib -- --ignored live_` (gọi YouTube Music thật, tải yt-dlp và deno).
+- `cargo build --release`, rồi `NaviMusicDesktop.exe --selftest` mở cửa sổ, vẽ mọi trang rồi thoát.
+- GitHub Actions chạy các bài thử trên Linux và Windows mỗi lần đẩy lên main rồi tạo Release `v<version>`.
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->

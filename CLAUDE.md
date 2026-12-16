@@ -9,4 +9,4 @@
 ## README
 - Khi thêm hoặc đổi tính năng: cập nhật mục "Tính năng" trong README.md cùng commit đó.
 - Commit phát hành ghi dạng `vX.Y.Z: mô tả ngắn` để workflow `readme.yml` tự ghi vào mục "Bản mới nhất". Không sửa tay khối giữa `<!-- CHANGELOG:START -->` và `<!-- CHANGELOG:END -->`.
-- Phiên bản app nằm ở `<Version>` trong `src/NaviMusicDesktop/NaviMusicDesktop.csproj`; CI tạo Release `v<Version>` kèm `NaviMusicDesktop.exe`.
+- App viết bằng Rust (từ 2.0). Phiên bản app nằm ở `version` trong `Cargo.toml`; CI tạo Release `v<version>` kèm `NaviMusicDesktop.exe`.

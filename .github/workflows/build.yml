@@ -2,37 +2,59 @@ name: Build NaviMusicDesktop.exe
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-    paths-ignore: ['README.md', 'CLAUDE.md', 'docs/**']
+    branches: [main, rust-v2]
+    paths-ignore: ['README.md', 'CLAUDE.md', 'docs/**', 'probe/**']
 permissions:
   contents: write
 jobs:
-  build:
-    runs-on: windows-latest
+  linux:
+    name: Tests (Linux, live YouTube Music, window)
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "8.0.x"
-      - name: Bai thu giao thuc (tests/ProtoTests)
-        run: dotnet run --project tests/ProtoTests/ProtoTests.csproj -c Release
-      - name: Build exe (1 file, khong can cai .NET)
-        run: dotnet publish src/NaviMusicDesktop/NaviMusicDesktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o out
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev libxkbcommon-dev libxkbcommon-x11-0 xvfb mesa-vulkan-drivers libegl1 libgl1-mesa-dri
+      - uses: Swatinem/rust-cache@v2
+      - name: Unit tests (parsers on saved pages, BLE packets, queue, stream, decoder)
+        run: cargo test --lib
+      - name: Online tests (live YouTube Music)
+        run: cargo test --lib -- --ignored --nocapture live_pages
+      - name: Self test under Xvfb (open the window, draw every page)
+        run: |
+          cargo build
+          xvfb-run -a -s "-screen 0 1400x900x24" ./target/debug/NaviMusicDesktop --selftest
+  windows:
+    name: Build and release (Windows)
+    runs-on: windows-latest
+    needs: linux
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy
+        run: cargo clippy --release --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --release --lib
+      - name: Build exe
+        run: cargo build --release
+      - name: Self test (open the window, draw every page, exit)
+        shell: bash
+        run: ./target/release/NaviMusicDesktop.exe --selftest
+      - name: Tools test (download yt-dlp and deno, run them)
+        run: cargo test --release --lib -- --ignored --nocapture live_tools
       - uses: actions/upload-artifact@v4
         with:
           name: NaviMusicDesktop-exe
-          path: out/NaviMusicDesktop.exe
-      # Moi lan day len main: phat hanh ban theo <Version> trong csproj (app tu cap nhat doc ban nay)
-      - name: Phat hanh GitHub Release
+          path: target/release/NaviMusicDesktop.exe
+      # Each push to main: release the version in Cargo.toml (the app updates itself from it)
+      - name: GitHub Release
         if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VER=$(sed -n 's/.*<Version>\(.*\)<\/Version>.*/\1/p' src/NaviMusicDesktop/NaviMusicDesktop.csproj | head -1)
-          [ -n "$VER" ] || { echo "Khong doc duoc Version"; exit 1; }
+          VER=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          [ -n "$VER" ] || { echo "Khong doc duoc version"; exit 1; }
           TAG="v$VER"
-          cp out/NaviMusicDesktop.exe NaviMusicDesktop.exe
+          cp target/release/NaviMusicDesktop.exe NaviMusicDesktop.exe
           git log -1 --format=%B > notes.txt
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" NaviMusicDesktop.exe --clobber

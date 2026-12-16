@@ -1,0 +1,78 @@
+[package]
+name = "navimusic-desktop"
+version = "2.0.0"
+edition = "2024"
+description = "NaviMusic Desktop: YouTube Music player and ESP32 NaviMusic display bridge for Windows"
+publish = false
+
+[[bin]]
+name = "NaviMusicDesktop"
+path = "src/main.rs"
+
+[lib]
+name = "navimusic"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+unicode-normalization = "0.1.26"
+regex = "1.13.2"
+md-5 = "0.11.0"
+chrono = "0.4.46"
+fastrand = "2.5.0"
+parking_lot = "0.13.0"
+crossbeam-channel = "0.5.17"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "bmp", "gif"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "json", "gzip"] }
+rodio = { version = "0.23.0", default-features = false, features = ["playback", "symphonia-aac", "symphonia-isomp4"] }
+eframe = { version = "0.38.1", default-features = false, features = ["wgpu", "default_fonts", "clipboard"] }
+egui = "0.38.1"
+egui_extras = { version = "0.38.1", features = ["image", "file"] }
+uuid = "1.29.3"
+dirs = "7.0.0"
+raw-window-handle = "0.6.2"
+flate2 = "1"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+[target.'cfg(windows)'.dependencies]
+tray-icon = "0.28.0"
+rfd = "0.18.0"
+btleplug = "0.13.6"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "time", "macros"] }
+futures = "0.3.34"
+reqwest = { version = "0.13.5", default-features = false, features = ["native-tls"] }
+windows = { version = "0.62.2", features = [
+    "Foundation",
+    "Media",
+    "Media_Control",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_Endpoints",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_System_Power",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_WinRT",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(not(windows))'.dependencies]
+eframe = { version = "0.38.1", default-features = false, features = ["x11"] }
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+
+[build-dependencies]
+winresource = "0.1.34"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true

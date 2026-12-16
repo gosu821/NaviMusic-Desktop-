@@ -11,6 +11,7 @@ namespace NaviMusicDesktop
     public sealed class NowPlaying
     {
         public string Title = "", Artist = "", Album = "", App = "";
+        public string NextTitle, NextArtist;          // bai tiep theo (chi ytm-rs biet hang cho)
         public bool Playing;
         public long PosMs, DurMs;
         public DateTimeOffset PosAt = DateTimeOffset.Now;

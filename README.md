@@ -1,3 +1,5 @@
+<img src="docs/icon.png" width="96" alt="icon">
+
 # NaviMusic Desktop (Windows)
 
 App Windows cho màn hình **ESP32-S3 NaviMusic** (JC3248W535, 3,5 inch): biến ESP32 trên bàn thành màn phụ của laptop qua **Bluetooth LE** (desktop mode).
@@ -9,6 +11,7 @@ App Windows cho màn hình **ESP32-S3 NaviMusic** (JC3248W535, 3,5 inch): biến
 - Chạy nền ở khay hệ thống, tự khởi động cùng Windows, tự tìm và nối ESP32.
 - Điện thoại và laptop nối ESP32 cùng lúc: laptop lo phần nhạc, điện thoại vẫn lo cuộc gọi, thông báo, bản đồ, cảnh báo tốc độ.
 - Nhạc từ mọi trình phát trên Windows (Spotify, trình duyệt, Apple Music, ...): tên bài, ca sĩ, ảnh bìa, thời gian. Nút và cử chỉ trên ESP32 điều khiển phát / dừng, bài trước / sau, âm lượng Windows.
+- Tích hợp [ytm-rs](https://github.com/grapedjuice/ytm-rs): tab **Tìm nhạc** tìm bài trên YouTube Music, bấm là ytm-rs phát ngay hoặc thêm vào sau bài đang phát; xem và bấm danh sách **Tiếp theo**. Khi nghe bằng ytm-rs, ESP32 hiện cả bài tiếp theo như bên điện thoại (cần bật trong ytm-rs: Settings › Connections › Stream Deck).
 - Lời bài hát chạy theo nhạc, cùng nguồn với app Android (Musixmatch, LRCLIB, NetEase).
 - Thanh trên ESP32 hiện giờ, CPU, RAM, pin laptop.
 - Màn chờ chọn được: đồng hồ, ảnh nền Windows hiện tại, hoặc ảnh tự chọn (tối đa 20 ảnh, trình chiếu, chỉnh thời gian đổi ảnh).
@@ -17,7 +20,7 @@ App Windows cho màn hình **ESP32-S3 NaviMusic** (JC3248W535, 3,5 inch): biến
 
 ## Cài đặt
 1. Vào **Releases**, tải `NaviMusicDesktop.exe` (1 file, không cần cài .NET).
-2. Chạy file. Windows SmartScreen có thể cảnh báo vì file chưa ký: bấm **More info** rồi **Run anyway**.
+2. Chạy file. Lần đầu app tự cài vào `%LOCALAPPDATA%\Programs\NaviMusic Desktop` và tạo lối tắt có icon ngoài Desktop và trong Start Menu. Windows SmartScreen có thể cảnh báo vì file chưa ký: bấm **More info** rồi **Run anyway**.
 3. Bật Bluetooth trên laptop, bật ESP32 ở gần. App tự tìm và nối (không cần ghép đôi trong Cài đặt Windows).
 4. Tab **Cài đặt**: dán token GitHub chỉ đọc (fine-grained, quyền Contents: Read cho 2 repo NaviMusic-Desktop- và NaviMusicESP32-S3) để nhận bản cập nhật.
 

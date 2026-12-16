@@ -89,6 +89,25 @@ static class P
 
         Check(Cmd.Parse("VOLS:-2") == ("VOLS", "-2") && Cmd.Parse("NEXT") == ("NEXT", "") && Cmd.Parse("ACK:C:12:1") == ("ACK", "C:12:1"), "cmd parse");
 
+        // ytm-rs: anh chup trang thai (WebSocket) va bai tiep theo
+        var snap = Ytm.ParseSnapshot("{\"id\":\"abcdefghijk\",\"index\":3,\"title\":\"Paris in the Rain\",\"artist\":\"Lauv\",\"album\":null,\"cover_url\":\"https://x/a.jpg\",\"playing\":true,\"liked\":false,\"disliked\":false,\"repeat\":\"off\",\"shuffle\":false,\"volume\":0.5,\"position\":75,\"duration\":216,\"up_next\":[{\"index\":4,\"id\":\"zzzzzzzzzzz\",\"title\":\"I Like Me Better\",\"artist\":\"Lauv\",\"cover_url\":null,\"duration\":197}]}");
+        Check(snap.Title == "Paris in the Rain" && snap.Playing && snap.PositionSec == 75 && snap.DurationSec == 216 && snap.Album == "", "ytm snap");
+        Check(snap.Next != null && snap.Next.Title == "I Like Me Better" && snap.Next.Index == 4 && snap.Next.DurationSec == 197, "ytm up next");
+        Check(Ytm.ParseSnapshot("{\"title\":\"\",\"up_next\":[]}").Next == null, "ytm empty queue");
+        Check(Ytm.Enqueue("abcdefghijk", true) == "{\"cmd\":\"enqueue\",\"value\":\"abcdefghijk\",\"next\":true}", "ytm enqueue");
+        Check(Ytm.Jump(4, "zz") == "{\"cmd\":\"jump\",\"value\":4,\"id\":\"zz\"}" && Ytm.Cmd("next") == "{\"cmd\":\"next\"}", "ytm jump/next");
+        Check(Ytm.SearchBody("a\"b").Contains("\"query\":\"a\\\"b\"") && Ytm.SearchBody("x").Contains("\"params\":\"" + Ytm.SongsFilter + "\""), "ytm search body");
+        Check(Ytm.ParseDuration("3:22") == 202 && Ytm.ParseDuration("1:02:03") == 3723 && Ytm.ParseDuration("Lauv") == 0, "ytm duration");
+        string row = "{\"musicResponsiveListItemRenderer\":{\"thumbnail\":{\"musicThumbnailRenderer\":{\"thumbnail\":{\"thumbnails\":[{\"url\":\"s.jpg\"},{\"url\":\"l.jpg\"}]}}}," +
+            "\"flexColumns\":[{\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"Paris in the Rain\"}]}}}," +
+            "{\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"Lauv\"},{\"text\":\" & \"},{\"text\":\"Friend\"},{\"text\":\" • \"},{\"text\":\"I met you when I was 18.\",\"navigationEndpoint\":{\"browseEndpoint\":{\"browseEndpointContextSupportedConfigs\":{\"browseEndpointContextMusicConfig\":{\"pageType\":\"MUSIC_PAGE_TYPE_ALBUM\"}}}}},{\"text\":\" • \"},{\"text\":\"3:36\"}]}}}]," +
+            "\"playlistItemData\":{\"videoId\":\"abcdefghijk\"}}}";
+        var found = Ytm.ParseSearch("{\"contents\":{\"tabbedSearchResultsRenderer\":{\"tabs\":[{\"tabRenderer\":{\"content\":{\"sectionListRenderer\":{\"contents\":[{\"itemSectionRenderer\":{}},{\"musicShelfRenderer\":{\"contents\":[" + row + "," + row.Replace("abcdefghijk", "") + "]}}]}}}}]}}}");
+        Check(found.Count == 1, "ytm search count: " + found.Count);
+        Check(found.Count == 1 && found[0].Id == "abcdefghijk" && found[0].Title == "Paris in the Rain" && found[0].Artist == "Lauv & Friend" && found[0].Album == "I met you when I was 18." && found[0].DurationSec == 216 && found[0].Thumb == "l.jpg",
+              "ytm search row: " + (found.Count > 0 ? found[0].Artist + "|" + found[0].Album + "|" + found[0].DurationSec : ""));
+        Check(Ytm.ParseSearch("{}").Count == 0, "ytm search empty");
+
         Console.WriteLine(fails == 0 ? "RESULT: ALL PASS" : "RESULT: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

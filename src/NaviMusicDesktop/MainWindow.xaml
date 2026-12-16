@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:NaviMusicDesktop"
         Title="NaviMusic Desktop" Width="980" Height="660" MinWidth="820" MinHeight="560"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
-        Background="{DynamicResource Bg}" FontFamily="{StaticResource Ui}">
+        Background="{DynamicResource Bg}" FontFamily="{StaticResource Ui}" Icon="pack://application:,,,/Assets/app.ico">
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="56" ResizeBorderThickness="6" CornerRadius="0" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
@@ -34,6 +34,7 @@
         <!-- Tab -->
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="6,6,0,10">
             <RadioButton x:Name="TabMusic" Style="{StaticResource Tab}" Content="NHẠC" IsChecked="True" Checked="Tab_Checked"/>
+            <RadioButton x:Name="TabFind" Style="{StaticResource Tab}" Content="TÌM NHẠC" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabSaver" Style="{StaticResource Tab}" Content="MÀN CHỜ" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabSet" Style="{StaticResource Tab}" Content="CÀI ĐẶT" Checked="Tab_Checked"/>
             <RadioButton x:Name="TabLog" Style="{StaticResource Tab}" Content="NHẬT KÝ" Checked="Tab_Checked"/>
@@ -68,6 +69,7 @@
                             <TextBlock x:Name="TTitle" Style="{StaticResource H1}" Text="Chưa có bài"/>
                             <TextBlock x:Name="TArtist" Style="{StaticResource Body}" Foreground="{DynamicResource Sub}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
                             <TextBlock x:Name="TApp" Style="{StaticResource Cap}" Margin="0,6,0,0"/>
+                            <TextBlock x:Name="TNext" Style="{StaticResource SubText}" Margin="0,0,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
                             <ProgressBar x:Name="PBar" Style="{StaticResource Bar}" Margin="0,18,0,6" Maximum="1000"/>
                             <DockPanel>
                                 <TextBlock x:Name="TPos" Style="{StaticResource Cap}" Text="0:00"/>
@@ -123,6 +125,36 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
+            </Grid>
+
+            <!-- ================= TIM NHAC (ytm-rs) ================= -->
+            <Grid x:Name="PageFind" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="320"/>
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource CardBox}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Solid}" Content="Tìm" Margin="8,0,0,0" Click="Find_Click"/>
+                            <TextBox x:Name="FindBox" Style="{StaticResource Field}" Margin="0" KeyDown="FindBox_KeyDown"/>
+                        </DockPanel>
+                        <TextBlock x:Name="TFind" DockPanel.Dock="Top" Style="{StaticResource Cap}"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="FindList"/>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource CardBox}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Cap}" Text="YTM-RS · TIẾP THEO"/>
+                        <TextBlock x:Name="TYtm" DockPanel.Dock="Top" Style="{StaticResource SubText}" Margin="0,0,0,8"/>
+                        <Button x:Name="BtnYtm" DockPanel.Dock="Top" Style="{StaticResource Pill}" Content="Mở ytm-rs" HorizontalAlignment="Left" Click="OpenYtm_Click"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel x:Name="NextList"/>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
             </Grid>
 
             <!-- ================= MAN CHO ================= -->

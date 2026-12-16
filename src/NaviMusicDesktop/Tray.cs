@@ -29,10 +29,9 @@ namespace NaviMusicDesktop
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.Clear(Color.Transparent);
-                g.FillEllipse(Brushes.Black, 1, 1, 30, 30);
-                for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++)
-                    g.FillEllipse(Brushes.White, 7 + x * 7, 7 + y * 7, 4, 4);
-                if (on) g.FillEllipse(new SolidBrush(Color.FromArgb(215, 25, 33)), 19, 1, 12, 12);
+                try { using (var ic = new Icon(Icon.ExtractAssociatedIcon(Environment.ProcessPath), 32, 32)) g.DrawIcon(ic, new Rectangle(0, 0, 32, 32)); }
+                catch { g.FillEllipse(Brushes.Black, 1, 1, 30, 30); }
+                if (on) { g.FillEllipse(Brushes.White, 18, 0, 14, 14); g.FillEllipse(new SolidBrush(Color.FromArgb(215, 25, 33)), 20, 2, 10, 10); }
             }
             var old = cur;
             cur = Icon.FromHandle(bmp.GetHicon());

@@ -11,10 +11,14 @@
     <AssemblyName>NaviMusicDesktop</AssemblyName>
     <RootNamespace>NaviMusicDesktop</RootNamespace>
     <!-- Phien ban app: CI doc so nay de tao Release v<Version> -->
-    <Version>1.0.4</Version>
+    <Version>1.1.0</Version>
     <Product>NaviMusic Desktop</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\NaviMusic.Core\NaviMusic.Core.csproj" />
   </ItemGroup>

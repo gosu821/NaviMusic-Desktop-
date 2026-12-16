@@ -19,6 +19,13 @@ namespace NaviMusicDesktop
         public readonly Settings S;
         public readonly EspLink Link;
         public readonly MediaWatcher Media = new MediaWatcher();
+        public readonly YtmRs Yt = new YtmRs();
+        /// <summary>Bai dang phat: tu ytm-rs (co hang cho => biet bai tiep theo) neu dang dung, khong thi tu bo dieu khien media cua Windows.</summary>
+        public NowPlaying Now { get; private set; } = new NowPlaying();
+        public bool FromYtm { get; private set; }
+        string ytThumbKey = ""; byte[] ytThumb; bool ytThumbBusy;
+
+        public byte[] Thumb(string key) => FromYtm ? (key == ytThumbKey ? ytThumb : null) : Media.Thumb(key);
         readonly ConcurrentQueue<string> cmds = new ConcurrentQueue<string>();
         CancellationTokenSource cts;
 
@@ -43,12 +50,14 @@ namespace NaviMusicDesktop
             cts = new CancellationTokenSource();
             _ = Task.Run(() => Loop(cts.Token));
             Link.Start();
+            Yt.Start();
         }
 
         public void Stop()
         {
             try { if (Link.Connected) { Link.Cfg("PC0"); Thread.Sleep(150); } } catch { }
             try { cts?.Cancel(); } catch { }
+            Yt.Stop();
             Link.Stop();
         }
 
@@ -97,9 +106,9 @@ namespace NaviMusicDesktop
             var (name, arg) = Cmd.Parse(c);
             switch (name)
             {
-                case "PLAY_PAUSE": await Media.PlayPause(); break;
-                case "NEXT": await Media.Next(); break;
-                case "PREV": await Media.Prev(); break;
+                case "PLAY_PAUSE": if (FromYtm) await Yt.Send(Ytm.Cmd("toggle")); else await Media.PlayPause(); break;
+                case "NEXT": if (FromYtm) await Yt.Send(Ytm.Cmd("next")); else await Media.Next(); break;
+                case "PREV": if (FromYtm) await Yt.Send(Ytm.Cmd("prev")); else await Media.Prev(); break;
                 case "VOL_UP": SendVol(Volume.Step(1)); break;
                 case "VOL_DOWN": SendVol(Volume.Step(-1)); break;
                 case "VOLS": if (int.TryParse(arg.TrimStart('+'), out int n)) SendVol(Volume.Step(Math.Clamp(n, -5, 5))); break;
@@ -145,10 +154,28 @@ namespace NaviMusicDesktop
 
         async Task MediaTick()
         {
-            var n = await Media.Poll();
+            var g = await Media.Poll();
+            var y = Yt.Snap;
+            FromYtm = Yt.Connected && y != null && y.Title.Length > 0 && (y.Playing || !g.Playing);
+            var n = g;
+            if (FromYtm)
+            {
+                n = new NowPlaying
+                {
+                    Title = y.Title, Artist = y.Artist, Album = y.Album, App = "ytm-rs", Playing = y.Playing,
+                    PosMs = Yt.PosMs(), PosAt = DateTimeOffset.Now, DurMs = y.DurationSec * 1000,
+                    NextTitle = y.Next?.Title, NextArtist = y.Next?.Artist,
+                };
+                if (n.Key != ytThumbKey && !ytThumbBusy)
+                {
+                    ytThumbBusy = true; string key = n.Key, url = y.CoverUrl;
+                    _ = Task.Run(async () => { var b = await YtmRs.Image(url); ytThumb = b; ytThumbKey = key; ytThumbBusy = false; });
+                }
+            }
+            Now = n;
             if (n.Key != trackKey) { trackKey = n.Key; trackAt = DateTime.Now; }
             if (!Link.Connected) return;
-            string line = Proto.MediaLine(n.Title, n.Artist, null, null, n.Playing);
+            string line = Proto.MediaLine(n.Title, n.Artist, n.NextTitle, n.NextArtist, n.Playing);
             if (line != lastMedia) { lastMedia = line; Link.Send(Proto.Media, Encoding.ASCII.GetBytes(line)); }
         }
 
@@ -157,7 +184,7 @@ namespace NaviMusicDesktop
 
         void CoverTick()
         {
-            var n = Media.Now;
+            var n = Now;
             if (n.Key != coverKey)
             {
                 coverKey = n.Key; coverDone = false; coverJpg = null; coverTries = 0; coverWait = false;
@@ -177,7 +204,7 @@ namespace NaviMusicDesktop
             if (coverJpg == null)
             {
                 if (DateTime.Now - trackAt < TimeSpan.FromMilliseconds(800)) return;     // cho trinh phat nap anh
-                var th = Media.Thumb(n.Key);
+                var th = Thumb(n.Key);
                 if (th == null)
                 {
                     if (DateTime.Now - trackAt > TimeSpan.FromSeconds(8)) { coverDone = true; CoverStatus = "Trình phát không có ảnh bìa"; }
@@ -207,7 +234,7 @@ namespace NaviMusicDesktop
 
         void LyrTick()
         {
-            var n = Media.Now;
+            var n = Now;
             if (!S.Lyrics || string.IsNullOrEmpty(n.Title))
             {
                 if (lyrSentKey != "off") { lyrSentKey = "off"; lyrKey = ""; LyrLines = null; Link.Send(Proto.Lyr, Proto.LyrClear(lyrId), EspLink.Q.Lyr); LyrStatus = S.Lyrics ? "" : "Đã tắt lời bài hát"; }

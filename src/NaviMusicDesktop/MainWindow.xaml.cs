@@ -46,7 +46,7 @@ namespace NaviMusicDesktop
 
         void Refresh()
         {
-            var n = D.Media.Now;
+            var n = D.Now;
             bool con = D.Link.Connected;
             StatusText.Text = D.Link.Status;
             StatusDot.Fill = (Brush)FindResource(con ? "Ok" : "Accent");
@@ -55,6 +55,7 @@ namespace NaviMusicDesktop
             TTitle.Text = string.IsNullOrEmpty(n.Title) ? "Chưa có bài đang phát" : n.Title;
             TArtist.Text = n.Artist;
             TApp.Text = string.IsNullOrEmpty(n.App) ? "" : n.App.Split('!').Last().Replace(".exe", "").ToUpperInvariant();
+            TNext.Text = string.IsNullOrEmpty(n.NextTitle) ? "" : "Tiếp: " + n.NextTitle + (string.IsNullOrEmpty(n.NextArtist) ? "" : " · " + n.NextArtist);
             long pos = n.PosNow();
             PBar.Value = n.DurMs > 0 ? Math.Clamp(pos * 1000 / n.DurMs, 0, 1000) : 0;
             TPos.Text = Mmss(Math.Min(pos, n.DurMs > 0 ? n.DurMs : pos)); TDur.Text = Mmss(n.DurMs);
@@ -64,7 +65,7 @@ namespace NaviMusicDesktop
             TLyr.Text = D.LyrLines != null ? "LỜI · " + D.LyrLines.Count + " DÒNG" : "";
             if (coverKeyShown != n.Key)
             {
-                var th = D.Media.Thumb(n.Key);
+                var th = D.Thumb(n.Key);
                 if (th != null || string.IsNullOrEmpty(n.Title))
                 {
                     coverKeyShown = n.Key;
@@ -100,6 +101,16 @@ namespace NaviMusicDesktop
             if (D.OtaBusy || D.OtaStatus.Length > 0 && !updBusy) TUpdMsg.Text = D.OtaStatus;
             if (D.OtaBusy) { UpdBar.Visibility = Visibility.Visible; UpdBar.Value = ParsePct(D.OtaStatus); }
             else if (!updBusy) UpdBar.Visibility = Visibility.Collapsed;
+
+            // ytm-rs
+            if (PageFind.Visibility == Visibility.Visible)
+            {
+                TYtm.Text = D.Yt.Status;
+                BtnYtm.Visibility = D.Yt.Connected ? Visibility.Collapsed : Visibility.Visible;
+                var snap = D.Yt.Snap;
+                string sig = snap == null ? "" : string.Join("|", snap.UpNext.Take(15).Select(x => x.Index + x.Id));
+                if (sig != nextSig) { nextSig = sig; BuildNext(snap); }
+            }
 
             // nhat ky
             if (PageLog.Visibility == Visibility.Visible)
@@ -143,6 +154,8 @@ namespace NaviMusicDesktop
             if (PageMusic == null) return;
             PageMusic.Visibility = TabMusic.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             PageSaver.Visibility = TabSaver.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            PageFind.Visibility = TabFind.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            nextSig = null;
             PageSet.Visibility = TabSet.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             PageLog.Visibility = TabLog.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
             logCount = -1;
@@ -160,6 +173,88 @@ namespace NaviMusicDesktop
             if (v >= 0) { D.Vol = v; TVol.Text = v + "%"; }
         }
         void Vol_Up(object s, MouseButtonEventArgs e) { if (D.Link.Connected && D.Vol >= 0) D.Link.Cfg("V" + D.Vol); }
+
+        // ------------------------------------------------------------ tim nhac (ytm-rs)
+        string nextSig;
+        int findSeq;
+
+        void FindBox_KeyDown(object s, KeyEventArgs e) { if (e.Key == Key.Enter) Find_Click(s, e); }
+
+        async void Find_Click(object s, RoutedEventArgs e)
+        {
+            string q = FindBox.Text.Trim();
+            if (q.Length == 0) return;
+            int seq = ++findSeq;
+            TFind.Text = "ĐANG TÌM…";
+            try
+            {
+                var list = await YtmRs.Search(q);
+                if (seq != findSeq) return;
+                TFind.Text = list.Count == 0 ? "KHÔNG CÓ KẾT QUẢ" : list.Count + " BÀI";
+                FindList.Children.Clear();
+                foreach (var song in list.Take(30)) FindList.Children.Add(SongRow(song, true));
+            }
+            catch (Exception ex) { if (seq == findSeq) TFind.Text = "LỖI: " + ex.Message; }
+        }
+
+        void OpenYtm_Click(object s, RoutedEventArgs e)
+        {
+            if (!YtmRs.Open()) MessageBox.Show(this, "Chưa tìm thấy ytm-rs trên máy. Cài từ github.com/grapedjuice/ytm-rs/releases.", "ytm-rs", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        void BuildNext(NaviMusic.Core.YtmSnap snap)
+        {
+            NextList.Children.Clear();
+            if (snap == null) return;
+            foreach (var song in snap.UpNext.Take(15)) NextList.Children.Add(SongRow(song, false));
+        }
+
+        static string MmssSec(int sec) => sec <= 0 ? "" : sec / 60 + ":" + (sec % 60).ToString("00");
+
+        /// <summary>1 dong bai: anh nho, ten, ca si; tim => nut Phat + them vao hang cho; tiep theo => bam de phat.</summary>
+        FrameworkElement SongRow(NaviMusic.Core.YtmSong song, bool found)
+        {
+            var g = new Grid { Margin = new Thickness(0, 0, 0, 8), Background = Brushes.Transparent };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var art = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(8), Background = (Brush)FindResource("Card2"), Margin = new Thickness(0, 0, 10, 0) };
+            g.Children.Add(art);
+            _ = LoadArt(art, song.Thumb);
+            var txt = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            txt.Children.Add(new TextBlock { Text = song.Title, Style = (Style)FindResource("Body"), TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis });
+            string sub = song.Artist + (song.Album.Length > 0 ? " · " + song.Album : "") + (song.DurationSec > 0 ? " · " + MmssSec(song.DurationSec) : "");
+            txt.Children.Add(new TextBlock { Text = sub, Style = (Style)FindResource("SubText"), TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis });
+            Grid.SetColumn(txt, 1); g.Children.Add(txt);
+            var btns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            if (found)
+            {
+                var play = new Button { Content = "\uE768", Style = (Style)FindResource("Round"), Width = 32, Height = 32, FontSize = 11, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Phát ngay bằng ytm-rs" };
+                play.Click += async (s, e) => { TFind.Text = "ĐANG MỞ: " + song.Title.ToUpperInvariant(); await D.Yt.PlayNow(song.Id); };
+                var add = new Button { Content = "\uE710", Style = (Style)FindResource("Round"), Width = 32, Height = 32, FontSize = 11, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Phát sau bài này" };
+                add.Click += async (s, e) =>
+                {
+                    if (!D.Yt.Connected) { TFind.Text = "CHƯA NỐI YTM-RS"; return; }
+                    await D.Yt.Send(NaviMusic.Core.Ytm.Enqueue(song.Id, true)); TFind.Text = "ĐÃ THÊM: " + song.Title.ToUpperInvariant();
+                };
+                btns.Children.Add(play); btns.Children.Add(add);
+            }
+            else
+            {
+                g.Cursor = Cursors.Hand; g.ToolTip = "Phát bài này";
+                g.MouseLeftButtonUp += async (s, e) => await D.Yt.Send(NaviMusic.Core.Ytm.Jump(song.Index, song.Id));
+            }
+            Grid.SetColumn(btns, 2); g.Children.Add(btns);
+            return g;
+        }
+
+        static async Task LoadArt(Border b, string url)
+        {
+            var bytes = await YtmRs.Image(url);
+            if (bytes == null) return;
+            var img = ToImage(bytes);
+            if (img != null) b.Background = new ImageBrush(img) { Stretch = Stretch.UniformToFill };
+        }
 
         // ------------------------------------------------------------ man cho
         void Saver_Checked(object s, RoutedEventArgs e)

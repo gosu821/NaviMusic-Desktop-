@@ -21,6 +21,7 @@ namespace NaviMusicDesktop
             DispatcherUnhandledException += (s, a) => { Crash(a.Exception); a.Handled = true; };
             AppDomain.CurrentDomain.UnhandledException += (s, a) => Crash(a.ExceptionObject as Exception);
             TaskScheduler.UnobservedTaskException += (s, a) => { Log.Add("APP", "Lỗi nền: " + a.Exception?.GetBaseException().Message); a.SetObserved(); };
+            if (Install.Run(e.Args)) { Shutdown(); return; }      // lan dau: chep vao Programs, tao loi tat, mo ban da cai
             single = new Mutex(true, "NaviMusicDesktop.single", out bool first);
             if (!first) { NativeShow.Signal(); Shutdown(); return; }
             S = Settings.Load();

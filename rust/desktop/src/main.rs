@@ -7,6 +7,8 @@ mod install;
 #[cfg(windows)]
 mod net;
 #[cfg(windows)]
+mod player;
+#[cfg(windows)]
 mod selftest;
 #[cfg(windows)]
 mod sys;
@@ -21,7 +23,7 @@ mod ytmrs;
 
 #[cfg(windows)]
 mod app {
-    use crate::{ble, install, sys, tray, ui, updater, ytmrs};
+    use crate::{ble, install, player, sys, tray, ui, updater, ytmrs};
     use navimusic_core::desk::{Desk, Player};
     use navimusic_core::link::Link;
     use navimusic_core::log;
@@ -164,7 +166,10 @@ mod app {
 
         let link = Arc::new(Link::default());
         let ytm = ytmrs::YtmRs::start();
-        let players: Vec<Arc<dyn Player>> = vec![ytm.clone()];
+        let builtin = player::Builtin::start(settings.lock().unwrap().player_vol);
+        player::register(&builtin);
+        // trinh phat rieng truoc, ytm-rs sau, cuoi cung nhac cua Windows (Desk tu chon bai dang phat)
+        let players: Vec<Arc<dyn Player>> = vec![builtin.clone(), ytm.clone()];
         let desk = Arc::new(Mutex::new(Desk::new(
             Arc::new(sys::Sys::new()),
             link.clone(),
@@ -193,6 +198,7 @@ mod app {
             link,
             settings,
             ytm,
+            builtin,
             dir,
             show: Default::default(),
         });

@@ -527,15 +527,25 @@ impl Desk {
     fn media_tick(&mut self) {
         let now = self.t();
         let g = self.env.media_poll();
+        // trinh phat dang phat duoc uu tien; trinh phat dang tam dung chi dung khi
+        // khong co gi khac dang phat (ke ca nhac Windows)
         let mut pick = None;
+        let mut paused = None;
         for (i, p) in self.players.iter().enumerate() {
             if let Some(n) = p.now(now) {
-                if !n.title.is_empty() && (n.playing || !g.playing) {
+                if n.title.is_empty() {
+                    continue;
+                }
+                if n.playing {
                     pick = Some((i, n));
                     break;
                 }
+                if paused.is_none() && !g.playing {
+                    paused = Some((i, n));
+                }
             }
         }
+        let pick = pick.or(paused);
         let n = match pick {
             Some((i, n)) => {
                 self.source = Some(i);

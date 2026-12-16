@@ -16,7 +16,7 @@ fn tls() -> TlsConfig {
         .build()
 }
 
-fn agent(timeout: u64, redirects: u32) -> Agent {
+pub fn agent(timeout: u64, redirects: u32) -> Agent {
     Agent::config_builder()
         .tls_config(tls())
         .http_status_as_error(false)

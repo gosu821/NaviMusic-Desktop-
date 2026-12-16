@@ -37,6 +37,7 @@ Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json`.
 - `cd rust`, `cargo test --workspace`, `cargo build --release -p navimusic-desktop`.
 - `NaviMusicDesktop.exe --selftest out.txt` tự kiểm tra trên máy Windows (mạng thật, ytm-rs giả, ESP32 giả), không cần laptop hay ESP32.
 - ytm-rs chỉ được nói chuyện qua WebSocket như một chương trình riêng, không dùng mã nguồn của nó.
+- Có thêm trình phát NaviMusic trong app: tab **Tìm nhạc** phát bài và radio của bài ngay trong app khi không mở ytm-rs, có hàng chờ, tự phát bài tiếp theo, nút trên ESP32 điều khiển được. Âm thanh lấy bằng yt-dlp (chương trình riêng, giấy phép Unlicense, app tự tải bản mới nhất khi cần). Chọn nguồn nhạc trong tab **Cài đặt** › Nguồn nhạc.
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->

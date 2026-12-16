@@ -1,7 +1,7 @@
 //! `NaviMusicDesktop.exe --selftest <file>`: tu kiem tra tren may Windows (CI), khong can ESP32 hay laptop.
 //! Ghi ket qua tung muc vao file, tra ma thoat 0 khi moi muc bat buoc deu qua.
 
-use crate::{net, sys, tray, updater, ytmrs};
+use crate::{net, player, sys, tray, updater, ytmrs};
 use navimusic_core::desk::{Desk, Env, Player};
 use navimusic_core::link::Link;
 use navimusic_core::lyrics::Lyrics;
@@ -227,20 +227,76 @@ pub fn run(out: &str) -> i32 {
         Ok(format!("{}x{}", img.width(), img.height()))
     });
 
-    r.check("lời bài hát: tìm qua mạng", false, |_| {
+    r.check("lời bài hát: tìm qua mạng", false, |d| {
         let (lines, src) =
             Lyrics::default().fetch(&net::LyricsHttp, "Lạc Trôi", "Sơn Tùng M-TP", "", 233_000);
         let n = lines.map(|l| l.len()).unwrap_or(0);
         if n > 5 {
             return Ok(format!("{n} dòng từ {src}"));
         }
-        // chan doan: loi tung nguon (log) va tra loi tho cua LRCLIB
-        let errs: Vec<String> = navimusic_core::log::snapshot().into_iter().filter(|l| l.contains("LỜI")).collect();
-        let probe = match navimusic_core::lyrics::Http::get(&net::LyricsHttp, "https://lrclib.net/api/search?track_name=L%E1%BA%A1c%20Tr%C3%B4i&artist_name=S%C6%A1n%20T%C3%B9ng", &[]) {
-            Ok(Some(b)) => format!("LRCLIB trả {} byte: {}", b.len(), b.chars().take(300).collect::<String>()),
-            Ok(None) => "LRCLIB trả mã lỗi HTTP".into(),
-            Err(e) => format!("LRCLIB lỗi mạng: {e}"),
-        };
+        // chan doan: goi LRCLIB dung nhu loi tim va noi ro vi sao khong co ung vien
+        let errs: Vec<String> = navimusic_core::log::snapshot()
+            .into_iter()
+            .filter(|l| l.contains("LỜI"))
+            .collect();
+        let enc = navimusic_core::util::url_enc;
+        let mut why = Vec::new();
+        for (name, url) in [
+            (
+                "get",
+                format!(
+                    "https://lrclib.net/api/get?track_name={}&artist_name={}&duration=233",
+                    enc("Lạc Trôi"),
+                    enc("Sơn Tùng M-TP")
+                ),
+            ),
+            (
+                "search",
+                format!(
+                    "https://lrclib.net/api/search?track_name={}&artist_name={}",
+                    enc("Lạc Trôi"),
+                    enc("Sơn Tùng M-TP")
+                ),
+            ),
+        ] {
+            match navimusic_core::lyrics::Http::get(&net::LyricsHttp, &url, &[]) {
+                Ok(Some(b)) => {
+                    let _ = std::fs::write(d.join(format!("lrclib-{name}.json")), &b);
+                    let v: serde_json::Value = serde_json::from_str(&b).unwrap_or_default();
+                    let items: Vec<serde_json::Value> = match v {
+                        serde_json::Value::Array(a) => a,
+                        o => vec![o],
+                    };
+                    let first = items.iter().find(|o| {
+                        o.get("syncedLyrics")
+                            .and_then(|x| x.as_str())
+                            .is_some_and(|x| !x.trim().is_empty())
+                    });
+                    match first {
+                        Some(o) => {
+                            let sl = o["syncedLyrics"].as_str().unwrap_or("");
+                            let dur = o.get("duration").and_then(|x| x.as_f64()).unwrap_or(0.0);
+                            let c = navimusic_core::lrc::cand(sl, "LRCLIB", (dur * 1000.0) as i64);
+                            let sc = c.as_ref().map(|c| navimusic_core::lrc::score(c, 233_000));
+                            why.push(format!(
+                                "{name}: {} mục, dur={dur}, cand={:?} dòng, điểm={sc:?}, đầu={:?}",
+                                items.len(),
+                                c.as_ref().map(|c| c.lines.len()),
+                                sl.chars().take(160).collect::<String>()
+                            ));
+                        }
+                        None => why.push(format!(
+                            "{name}: {} mục, không mục nào có syncedLyrics; đầu={:?}",
+                            items.len(),
+                            b.chars().take(160).collect::<String>()
+                        )),
+                    }
+                }
+                Ok(None) => why.push(format!("{name}: mã lỗi HTTP")),
+                Err(e) => why.push(format!("{name}: lỗi mạng {e}")),
+            }
+        }
+        let probe = why.join(" | ");
         Err(format!("chỉ {n} dòng ({src}); {probe}; log: {errs:?}"))
     });
 
@@ -348,6 +404,81 @@ pub fn run(out: &str) -> i32 {
             ))
         },
     );
+
+    r.check(
+        "trình phát: tải yt-dlp (bản mới nhất)",
+        true,
+        |_| {
+            let p = player::ensure_ytdlp()?;
+            let size = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+            let ver = std::process::Command::new(&p)
+                .arg("--version")
+                .output()
+                .map_err(|e| e.to_string())?;
+            let v = String::from_utf8_lossy(&ver.stdout).trim().to_string();
+            if v.is_empty() {
+                return Err("yt-dlp --version không trả gì".into());
+            }
+            Ok(format!("{} MB, phiên bản {v}", size >> 20))
+        },
+    );
+
+    r.check(
+        "trình phát: lấy nhạc và giải mã (không cần loa)",
+        false,
+        |_| {
+            let s = net::search("Lạc Trôi")?
+                .into_iter()
+                .next()
+                .ok_or("không tìm được bài")?;
+            let b = player::fetch_audio(&s.id)?;
+            let dec = rodio::Decoder::try_from(std::io::Cursor::new(b.clone()))
+                .map_err(|e| format!("không giải mã được: {e}"))?;
+            let total = rodio::Source::total_duration(&dec);
+            let n = dec.take(96_000).count();
+            if n < 96_000 {
+                return Err(format!("chỉ giải mã được {n} mẫu"));
+            }
+            Ok(format!(
+                "{}: {} KB, dài {:?}, giải mã {n} mẫu đầu",
+                s.title,
+                b.len() >> 10,
+                total
+            ))
+        },
+    );
+
+    r.check("trình phát: hàng chờ, radio, chuyển bài", false, |_| {
+        let s = net::search("Hãy Trao Cho Anh")?
+            .into_iter()
+            .next()
+            .ok_or("không tìm được bài")?;
+        let b = player::Builtin::start(30);
+        player::register(&b);
+        b.play_now(s.clone());
+        let first = b.now(sys::mono_ms()).ok_or("không có bài trong hàng chờ")?;
+        if first.title != s.title {
+            return Err(format!("bài đầu sai: {}", first.title));
+        }
+        if !wait(30, || !b.up_next(1).is_empty()) {
+            return Err("radio không nối bài vào hàng chờ".into());
+        }
+        let done = |st: &str| st.starts_with("Đang phát") || st.starts_with("Lỗi phát");
+        wait(120, || done(&b.status()));
+        let st1 = b.status();
+        let next = b.up_next(1)[0].1.title.clone();
+        Player::cmd(&*b, navimusic_core::desk::MediaCmd::Next);
+        let now2 = b.now(sys::mono_ms()).ok_or("mất bài sau khi chuyển")?;
+        if now2.title != next {
+            return Err(format!("chuyển bài sai: {} thay vì {next}", now2.title));
+        }
+        wait(120, || done(&b.status()));
+        Ok(format!(
+            "bài 1: {st1}; bài 2: {}; còn {} bài chờ (máy CI không có loa thì báo lỗi mở loa là đúng)",
+            b.status(),
+            b.up_next(50).len()
+        ))
+    });
 
     r.check("phông chữ Windows có sẵn", false, |_| {
         let f = PathBuf::from(std::env::var("WINDIR").unwrap_or_else(|_| r"C:\Windows".into()))

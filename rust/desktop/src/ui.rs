@@ -1,6 +1,6 @@
 //! Cua so chinh (egui): 5 tab NHAC, TIM NHAC, MAN CHO, CAI DAT, NHAT KY, kieu Nothing den/trang, giong ban C#.
 
-use crate::{install, net, sys, updater, ytmrs};
+use crate::{install, net, player, sys, updater, ytmrs};
 use eframe::egui::{
     self, Align, Color32, ColorImage, CornerRadius, CursorIcon, FontData, FontDefinitions,
     FontFamily, FontId, Frame, Layout, Margin, RichText, Sense, Stroke, TextureHandle,
@@ -78,11 +78,20 @@ pub struct Shared {
     pub link: Arc<Link>,
     pub settings: Arc<Mutex<Settings>>,
     pub ytm: Arc<ytmrs::YtmRs>,
+    pub builtin: Arc<player::Builtin>,
     pub dir: PathBuf,
     pub show: AtomicBool,
 }
 
 impl Shared {
+    /// Tab Tim nhac phat bang trinh phat rieng (true) hay ytm-rs (false).
+    fn use_builtin(&self) -> bool {
+        match self.settings.lock().unwrap().player.as_str() {
+            "builtin" => true,
+            "ytm-rs" => false,
+            _ => !self.ytm.connected(),
+        }
+    }
     fn save(&self, f: impl FnOnce(&mut Settings)) {
         let mut s = self.settings.lock().unwrap();
         f(&mut s);
@@ -984,7 +993,8 @@ impl NaviApp {
     }
 
     // ------------------------------------------------------------ TIM NHAC
-    fn song_row(&mut self, ui: &mut Ui, song: &Song, found: bool) {
+    /// `found`: dong ket qua tim; con lai la dong TIEP THEO (`own` = hang cho cua trinh phat rieng).
+    fn song_row(&mut self, ui: &mut Ui, song: &Song, found: bool, own: bool) {
         let p = self.pal();
         let ctx = ui.ctx().clone();
         let tex = self.texture(&ctx, &song.thumb, 80, 80);
@@ -1018,7 +1028,11 @@ impl NaviApp {
                             .round(ui, ICON_ADD, "+", 32.0, false, "Phát sau bài này")
                             .clicked()
                         {
-                            if !self.sh.ytm.connected() {
+                            if self.sh.use_builtin() {
+                                self.sh.builtin.add_next(song.clone());
+                                self.find_status =
+                                    format!("ĐÃ THÊM: {}", song.title.to_uppercase());
+                            } else if !self.sh.ytm.connected() {
                                 self.find_status = "CHƯA NỐI YTM-RS".into();
                             } else if !self.sh.ytm.has_queue() {
                                 self.find_status =
@@ -1030,11 +1044,15 @@ impl NaviApp {
                             }
                         }
                         if self
-                            .round(ui, ICON_PLAY, "▶", 32.0, false, "Phát ngay bằng ytm-rs")
+                            .round(ui, ICON_PLAY, "▶", 32.0, false, "Phát ngay")
                             .clicked()
                         {
                             self.find_status = format!("ĐANG MỞ: {}", song.title.to_uppercase());
-                            self.sh.ytm.play_now(&song.id);
+                            if self.sh.use_builtin() {
+                                self.sh.builtin.play_now(song.clone());
+                            } else {
+                                self.sh.ytm.play_now(&song.id);
+                            }
                         }
                     });
                 }
@@ -1050,7 +1068,11 @@ impl NaviApp {
                 .on_hover_cursor(CursorIcon::PointingHand)
                 .on_hover_text("Phát bài này");
             if r.clicked() {
-                self.sh.ytm.send(ytm::jump(song.index, &song.id));
+                if own {
+                    self.sh.builtin.jump(song.index as usize);
+                } else {
+                    self.sh.ytm.send(ytm::jump(song.index, &song.id));
+                }
             }
         }
         ui.add_space(8.0);
@@ -1086,7 +1108,7 @@ impl NaviApp {
                     let list = self.find_list.clone();
                     egui::ScrollArea::vertical().id_salt("find").auto_shrink([false, false]).show(ui, |ui| {
                         for s in &list {
-                            self.song_row(ui, s, true);
+                            self.song_row(ui, s, true, false);
                         }
                     });
                 });
@@ -1094,6 +1116,19 @@ impl NaviApp {
             ui.allocate_ui(vec2(right_w, h), |ui| {
                 Self::card(self.pal(), ui, |ui| {
                     ui.set_min_height(h - 52.0);
+                    let own = self.sh.use_builtin();
+                    if own {
+                        self.cap(ui, "NAVIMUSIC · TIẾP THEO");
+                        self.sub(ui, &self.sh.builtin.status());
+                        ui.add_space(8.0);
+                        let up: Vec<Song> = self.sh.builtin.up_next(15).into_iter().map(|(i, mut s)| { s.index = i as i64; s }).collect();
+                        egui::ScrollArea::vertical().id_salt("next").auto_shrink([false, false]).show(ui, |ui| {
+                            for s in &up {
+                                self.song_row(ui, s, false, true);
+                            }
+                        });
+                        return;
+                    }
                     self.cap(ui, "YTM-RS · TIẾP THEO");
                     self.sub(ui, &self.sh.ytm.status());
                     ui.add_space(8.0);
@@ -1107,7 +1142,7 @@ impl NaviApp {
                     let up: Vec<Song> = self.sh.ytm.snap().map(|s| s.up_next.into_iter().take(15).collect()).unwrap_or_default();
                     egui::ScrollArea::vertical().id_salt("next").auto_shrink([false, false]).show(ui, |ui| {
                         for s in &up {
-                            self.song_row(ui, s, false);
+                            self.song_row(ui, s, false, false);
                         }
                     });
                 });
@@ -1301,6 +1336,46 @@ impl NaviApp {
                             let on = s.lyrics;
                             self.sh.save(|x| x.lyrics = on);
                         }
+                    });
+                    Self::card(self.pal(), &mut c[0], |ui| {
+                        self.cap(ui, "NGUỒN NHẠC (TAB TÌM NHẠC)");
+                        let mut pl = s.player.clone();
+                        for (k, t) in [
+                            (
+                                "auto",
+                                "Tự động: ytm-rs nếu đang mở, không thì trình phát NaviMusic",
+                            ),
+                            ("builtin", "Trình phát NaviMusic (trong app)"),
+                            ("ytm-rs", "ytm-rs"),
+                        ] {
+                            if ui
+                                .radio_value(&mut pl, k.to_string(), RichText::new(t).size(14.0))
+                                .changed()
+                            {
+                                self.sh.save(|x| x.player = pl.clone());
+                            }
+                            ui.add_space(4.0);
+                        }
+                        ui.add_space(6.0);
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new("Âm lượng trình phát").size(14.0));
+                            ui.spacing_mut().slider_width = (ui.available_width() - 50.0).max(60.0);
+                            let mut v = s.player_vol;
+                            let r = ui.add(egui::Slider::new(&mut v, 0..=100).show_value(false));
+                            if r.changed() {
+                                self.sh.builtin.set_volume(v);
+                            }
+                            if r.drag_stopped() || (r.changed() && !r.dragged()) {
+                                self.sh.save(|x| x.player_vol = v);
+                            } else if r.changed() {
+                                self.sh.settings.lock().unwrap().player_vol = v;
+                            }
+                            ui.label(
+                                RichText::new(format!("{v}%"))
+                                    .size(11.0)
+                                    .color(self.pal().sub),
+                            );
+                        });
                     });
                     Self::card(self.pal(), &mut c[1], |ui| {
                         self.cap(ui, "CẬP NHẬT");

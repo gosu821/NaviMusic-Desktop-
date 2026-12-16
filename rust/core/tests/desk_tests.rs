@@ -624,3 +624,29 @@ fn settings_keep_csharp_keys() {
     let j = serde_json::to_string(&s).unwrap();
     assert!(j.contains("\"GhToken\":\"tok\"") && j.contains("\"SaverMode\":2"));
 }
+
+#[test]
+fn playing_player_beats_paused_player_listed_first() {
+    let mut r = rig(0);
+    let first = Arc::new(FakePlayer::default());
+    *first.now.lock().unwrap() = Some(NowPlaying {
+        title: "Tam dung".into(),
+        artist: "A".into(),
+        playing: false,
+        ..Default::default()
+    });
+    *r.player.now.lock().unwrap() = Some(NowPlaying {
+        title: "Dang phat".into(),
+        artist: "B".into(),
+        playing: true,
+        ..Default::default()
+    });
+    r.desk.players.insert(0, first.clone());
+    r.connect(247);
+    r.run(1200);
+    assert_eq!(r.esp.media.last().unwrap(), "Dang phat|B|-|-|1");
+    // het bai dang phat => trinh phat tam dung (dung dau danh sach) duoc chon lai
+    *r.player.now.lock().unwrap() = None;
+    r.run(1000);
+    assert_eq!(r.esp.media.last().unwrap(), "Tam dung|A|-|-|0");
+}

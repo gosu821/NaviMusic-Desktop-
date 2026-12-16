@@ -38,5 +38,5 @@ Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json` (giữ
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- **v2.0.0** (2026-12-17): viet lai bang Rust, tab YouTube Music tu phat nhac (tim, trang chu, kham pha, nghe si, dia nhac, hang cho, loi), ESP32 hien bai tiep theo, phim media Windows
+- **v2.0.1** (2026-12-17): tra lời tốt hơn cho tiêu đề có hậu tố | kênh | lyrics
 <!-- CHANGELOG:END -->

@@ -10,6 +10,7 @@ use std::io::Cursor;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
@@ -17,6 +18,7 @@ use std::time::Duration;
 const YTDLP_URL: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe";
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
+static UPDATED: AtomicBool = AtomicBool::new(false);
 static DL: LazyLock<ureq::Agent> = LazyLock::new(|| net::agent(300, 5));
 
 #[derive(Default)]
@@ -403,6 +405,7 @@ fn ytdlp(args: &[&str]) -> Result<String, String> {
     let exe = ensure_ytdlp()?;
     let o = Command::new(exe)
         .args(args)
+        .env("PYTHONIOENCODING", "utf-8")
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("không chạy được yt-dlp: {e}"))?;
@@ -410,14 +413,19 @@ fn ytdlp(args: &[&str]) -> Result<String, String> {
         Ok(String::from_utf8_lossy(&o.stdout).into_owned())
     } else {
         let err = String::from_utf8_lossy(&o.stderr);
-        Err(err
+        let line = err
             .lines()
             .rev()
             .find(|l| l.contains("ERROR"))
-            .unwrap_or(err.trim())
-            .chars()
-            .take(200)
-            .collect())
+            .unwrap_or(err.trim());
+        if line.contains("confirm you") && line.contains("not a bot") {
+            log::add("TRÌNH PHÁT", line);
+            return Err(
+                "YouTube đang chặn mạng này (đòi đăng nhập để xác nhận không phải bot); thử lại sau hoặc dùng ytm-rs"
+                    .into(),
+            );
+        }
+        Err(line.chars().take(200).collect())
     }
 }
 
@@ -434,12 +442,13 @@ pub fn stream_url(id: &str) -> Result<String, String> {
     ];
     let out = match ytdlp(&args) {
         Ok(o) => o,
-        Err(e) => {
-            // YouTube hay doi; thu cap nhat yt-dlp 1 lan roi lay lai
+        Err(e) if !UPDATED.swap(true, Ordering::SeqCst) => {
+            // YouTube hay doi; moi lan mo app thu cap nhat yt-dlp 1 lan roi lay lai
             log::add("TRÌNH PHÁT", &format!("yt-dlp lỗi, thử cập nhật: {e}"));
             let _ = ytdlp(&["-U"]);
             ytdlp(&args)?
         }
+        Err(e) => return Err(e),
     };
     out.lines()
         .map(str::trim)

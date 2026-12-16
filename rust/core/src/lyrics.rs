@@ -267,9 +267,15 @@ fn lrclib(
     if dur_s > 0 {
         q += &format!("&duration={dur_s}");
     }
+    // ban "get" khop ten + thoi luong nhung loi co the lech (vd dong cuoi qua thoi luong bai);
+    // khi diem chua cao thi xem them ket qua tim va lay ban tot hon
+    let mut got: Option<LrcCand> = None;
     if let Some(r1) = http.get(&format!("{b}{q}"), &[])? {
         if let Some(c) = lrclib_cand(&json(&r1)?) {
-            return Ok(Some(c));
+            if lrc::score(&c, dur_ms) >= 85 {
+                return Ok(Some(c));
+            }
+            got = Some(c);
         }
     }
     let mut u = format!("{b}search?track_name={}", e(title));
@@ -277,11 +283,11 @@ fn lrclib(
         u += &format!("&artist_name={}", e(artist));
     }
     let Some(r2) = http.get(&u, &[])? else {
-        return Ok(None);
+        return Ok(got);
     };
     let d = json(&r2)?;
     let Some(arr) = d.as_array() else {
-        return Ok(None);
+        return Ok(got);
     };
     let mut best = None;
     let mut best_d = i64::MAX;
@@ -300,7 +306,14 @@ fn lrclib(
             best = Some(c);
         }
     }
-    Ok(best)
+    Ok(match (got, best) {
+        (Some(g), Some(s)) => Some(if lrc::score(&s, dur_ms) > lrc::score(&g, dur_ms) {
+            s
+        } else {
+            g
+        }),
+        (g, s) => s.or(g),
+    })
 }
 
 fn lrclib_cand(o: &Value) -> Option<LrcCand> {

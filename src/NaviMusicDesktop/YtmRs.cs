@@ -28,6 +28,8 @@ namespace NaviMusicDesktop
         public event Action Changed;
 
         ClientWebSocket ws;
+        bool oldWarned;
+        public bool HasQueue => Connected && Snap != null && Snap.HasQueue;
         CancellationTokenSource cts;
         readonly SemaphoreSlim sendLock = new SemaphoreSlim(1, 1);
 
@@ -50,6 +52,7 @@ namespace NaviMusicDesktop
                     using (var both = CancellationTokenSource.CreateLinkedTokenSource(ct, to.Token))
                         await ws.ConnectAsync(new Uri("ws://127.0.0.1:" + Ytm.Port), both.Token);
                     Connected = true; Status = "Đã nối ytm-rs";
+                    oldWarned = false;
                     Log.Add("YTM-RS", "Đã nối ytm-rs");
                     var buf = new byte[65536];
                     var msg = new MemoryStream();
@@ -60,7 +63,17 @@ namespace NaviMusicDesktop
                         msg.Write(buf, 0, r.Count);
                         if (!r.EndOfMessage) continue;
                         string json = Encoding.UTF8.GetString(msg.ToArray()); msg.SetLength(0);
-                        try { var s = Ytm.ParseSnapshot(json); if (s != null) { Snap = s; SnapAt = DateTime.Now; Changed?.Invoke(); } }
+                        try
+                        {
+                            var s = Ytm.ParseSnapshot(json);
+                            if (s != null)
+                            {
+                                Snap = s; SnapAt = DateTime.Now;
+                                Status = s.HasQueue ? "Đã nối ytm-rs" : "Đã nối ytm-rs bản cũ: chưa có Tiếp theo và Thêm vào hàng chờ. Lên bản nightly: ytm-rs › Settings › About › Updates.";
+                                if (!s.HasQueue && !oldWarned) { oldWarned = true; Log.Add("YTM-RS", "Bản ytm-rs chưa gửi hàng chờ (cần 0.4.3 nightly trở lên)"); }
+                                Changed?.Invoke();
+                            }
+                        }
                         catch (Exception e) { Log.Add("YTM-RS", "JSON lỗi: " + e.Message); }
                     }
                 }
@@ -108,6 +121,12 @@ namespace NaviMusicDesktop
                 }
                 catch { }
             }
+            try                                           // ban portable (vd E:\ytm-rs) khong dang ky link: lay duong dan tu tien trinh dang chay
+            {
+                foreach (var pr in Process.GetProcessesByName("ytm-rs"))
+                    using (pr) { string f = pr.MainModule?.FileName; if (f != null && File.Exists(f)) return f; }
+            }
+            catch { }
             string p = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "ytm-rs", "ytm-rs.exe");
             return File.Exists(p) ? p : null;
         }

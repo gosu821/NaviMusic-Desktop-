@@ -235,6 +235,7 @@ namespace NaviMusicDesktop
                 add.Click += async (s, e) =>
                 {
                     if (!D.Yt.Connected) { TFind.Text = "CHƯA NỐI YTM-RS"; return; }
+                    if (!D.Yt.HasQueue) { TFind.Text = "YTM-RS BẢN CŨ CHƯA NHẬN THÊM BÀI: LÊN BẢN NIGHTLY"; return; }
                     await D.Yt.Send(NaviMusic.Core.Ytm.Enqueue(song.Id, true)); TFind.Text = "ĐÃ THÊM: " + song.Title.ToUpperInvariant();
                 };
                 btns.Children.Add(play); btns.Children.Add(add);

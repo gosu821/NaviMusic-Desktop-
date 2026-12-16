@@ -94,6 +94,7 @@ static class P
         Check(snap.Title == "Paris in the Rain" && snap.Playing && snap.PositionSec == 75 && snap.DurationSec == 216 && snap.Album == "", "ytm snap");
         Check(snap.Next != null && snap.Next.Title == "I Like Me Better" && snap.Next.Index == 4 && snap.Next.DurationSec == 197, "ytm up next");
         Check(Ytm.ParseSnapshot("{\"title\":\"\",\"up_next\":[]}").Next == null, "ytm empty queue");
+        Check(snap.HasQueue && !Ytm.ParseSnapshot("{\"title\":\"x\",\"playing\":true}").HasQueue, "ytm 0.4.2 has no queue");
         Check(Ytm.Enqueue("abcdefghijk", true) == "{\"cmd\":\"enqueue\",\"value\":\"abcdefghijk\",\"next\":true}", "ytm enqueue");
         Check(Ytm.Jump(4, "zz") == "{\"cmd\":\"jump\",\"value\":4,\"id\":\"zz\"}" && Ytm.Cmd("next") == "{\"cmd\":\"next\"}", "ytm jump/next");
         Check(Ytm.SearchBody("a\"b").Contains("\"query\":\"a\\\"b\"") && Ytm.SearchBody("x").Contains("\"params\":\"" + Ytm.SongsFilter + "\""), "ytm search body");

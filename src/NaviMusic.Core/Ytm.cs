@@ -21,6 +21,8 @@ namespace NaviMusic.Core
         public long PositionSec, DurationSec;
         public float Volume = 1;
         public List<YtmSong> UpNext = new List<YtmSong>();
+        /// <summary>ytm-rs co gui hang cho (tu ban 0.4.3 nightly; 0.4.2 chua co up_next / enqueue / jump).</summary>
+        public bool HasQueue;
         public YtmSong Next => UpNext.Count > 0 ? UpNext[0] : null;
     }
 
@@ -59,7 +61,8 @@ namespace NaviMusic.Core
                     PositionSec = L(o, "position"), DurationSec = L(o, "duration"),
                 };
                 if (o.TryGetProperty("volume", out var vo) && vo.ValueKind == JsonValueKind.Number) s.Volume = (float)vo.GetDouble();
-                if (o.TryGetProperty("up_next", out var un) && un.ValueKind == JsonValueKind.Array)
+                s.HasQueue = o.TryGetProperty("up_next", out var un) && un.ValueKind == JsonValueKind.Array;
+                if (s.HasQueue)
                     foreach (var it in un.EnumerateArray())
                         s.UpNext.Add(new YtmSong { Id = S(it, "id"), Title = S(it, "title"), Artist = S(it, "artist"), Thumb = S(it, "cover_url"), DurationSec = (int)L(it, "duration"), Index = (int)L(it, "index") });
                 return s;

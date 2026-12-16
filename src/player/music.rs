@@ -49,6 +49,20 @@ struct Cur {
     started_at: Option<Instant>,
     fails: u32,
     want_play: bool,
+    /// Restored session: start this song at this position on the first play.
+    resume: Option<(String, u64)>,
+}
+
+/// Queue and position kept between runs.
+#[derive(serde::Serialize, serde::Deserialize, Default)]
+struct Session {
+    items: Vec<Song>,
+    cur: usize,
+    pos_ms: u64,
+}
+
+fn session_file() -> std::path::PathBuf {
+    crate::settings::dir().join("session.json")
 }
 
 pub struct Music {
@@ -64,6 +78,7 @@ pub struct Music {
     load_seq: AtomicU64,
     /// Changes whenever the queue changes (UI redraw, ESP32 next line).
     pub qver: AtomicU64,
+    ticks: AtomicU64,
 }
 
 impl Music {
@@ -80,6 +95,7 @@ impl Music {
             filling: AtomicBool::new(false),
             load_seq: AtomicU64::new(0),
             qver: AtomicU64::new(0),
+            ticks: AtomicU64::new(0),
         });
         m.engine.send(Cmd::Volume(volume));
         let w = Arc::downgrade(&m);
@@ -116,6 +132,39 @@ impl Music {
             error: c.error.clone(),
             song,
         }
+    }
+
+    /// Save the queue and position (on exit and every half minute).
+    pub fn save_session(&self) {
+        let (items, cur) = {
+            let q = self.q.lock();
+            (q.items.iter().map(|e| e.song.clone()).collect::<Vec<_>>(), q.cur.unwrap_or(0))
+        };
+        let pos_ms = self.engine.state().pos_ms;
+        let s = Session { items, cur, pos_ms };
+        if let Ok(t) = serde_json::to_string(&s) {
+            let _ = std::fs::create_dir_all(crate::settings::dir());
+            let _ = std::fs::write(session_file(), t);
+        }
+    }
+
+    /// Put back the last queue, paused, ready to continue where it stopped.
+    pub fn restore_session(&self) {
+        let Ok(t) = std::fs::read_to_string(session_file()) else { return };
+        let Ok(s) = serde_json::from_str::<Session>(&t) else { return };
+        if s.items.is_empty() {
+            return;
+        }
+        let id = s.items.get(s.cur).map(|x| x.id.clone()).unwrap_or_default();
+        {
+            let mut q = self.q.lock();
+            let sh = q.shuffle;
+            q.shuffle = false;
+            q.set(s.items, s.cur);
+            q.shuffle = sh;
+        }
+        self.cur.lock().resume = Some((id, s.pos_ms));
+        self.bump();
     }
 
     pub fn volume(&self) -> f32 {
@@ -307,7 +356,12 @@ impl Music {
     // ------------------------------------------------------------ loading
 
     fn load_current(self: &Arc<Self>, play: bool) {
-        self.load_at(play, 0);
+        let cur = self.q.lock().current().map(|s| s.id.clone()).unwrap_or_default();
+        let start = match self.cur.lock().resume.take() {
+            Some((id, ms)) if id == cur => ms,
+            _ => 0,
+        };
+        self.load_at(play, start);
     }
 
     fn load_at(self: &Arc<Self>, play: bool, start_ms: u64) {
@@ -370,6 +424,10 @@ impl Music {
     /// Runs 4 times a second: song ended -> next, stream errors, autoplay, lyrics.
     fn tick(self: &Arc<Self>) {
         let e = self.engine.state();
+        let t = self.ticks.fetch_add(1, Ordering::Relaxed);
+        if t % 120 == 119 && self.q.lock().current().is_some() {
+            self.save_session();
+        }
         let (load_id, loading) = {
             let c = self.cur.lock();
             (c.load_id, c.loading)

@@ -258,6 +258,53 @@ mod tests {
         }
     }
 
+    /// Tiny HTTP server answering Range requests with 206 and Content-Range, like googlevideo.
+    fn serve(data: Vec<u8>) -> String {
+        use std::io::{BufRead, BufReader, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap();
+        std::thread::spawn(move || {
+            for c in l.incoming().flatten() {
+                let data = data.clone();
+                std::thread::spawn(move || {
+                    let mut c = c;
+                    let mut rd = BufReader::new(c.try_clone().unwrap());
+                    let (mut a, mut b) = (0usize, data.len() - 1);
+                    loop {
+                        let mut line = String::new();
+                        if rd.read_line(&mut line).unwrap_or(0) == 0 || line == "\r\n" {
+                            break;
+                        }
+                        if let Some(r) = line.to_lowercase().strip_prefix("range: bytes=") {
+                            let r = r.trim();
+                            let (x, y) = r.split_once('-').unwrap();
+                            a = x.parse().unwrap();
+                            b = y.parse::<usize>().unwrap().min(data.len() - 1);
+                        }
+                    }
+                    let body = &data[a..=b];
+                    let h = format!("HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {a}-{b}/{}\r\nConnection: close\r\n\r\n", body.len(), data.len());
+                    let _ = c.write_all(h.as_bytes());
+                    let _ = c.write_all(body);
+                });
+            }
+        });
+        format!("http://{addr}/audio.m4a")
+    }
+
+    #[test]
+    fn http_ranges_and_decode() {
+        let data = std::fs::read(format!("{}/tests/fixtures/dash.m4a", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let url = serve(data.clone());
+        let f = HttpFetch { client: reqwest::blocking::Client::new(), url, headers: vec![("User-Agent".into(), "test".into())] };
+        let (part, total) = f.fetch(10, 19).unwrap();
+        assert_eq!((part.as_slice(), total), (&data[10..20], Some(data.len() as u64)));
+        // whole pipeline: HTTP -> memory buffer -> AAC decoder, size unknown in advance
+        let (rd, _) = Buffered::start(Arc::new(f), None);
+        let d = crate::player::engine::decoder(rd).unwrap();
+        assert!(d.count() > 44100 * 2 * 5);
+    }
+
     struct Bad;
     impl Fetch for Bad {
         fn fetch(&self, _: u64, _: u64) -> Result<(Vec<u8>, Option<u64>), String> {

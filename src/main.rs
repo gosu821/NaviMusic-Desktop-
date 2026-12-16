@@ -164,6 +164,9 @@ fn main() {
         };
         q.shuffle = s.shuffle;
     }
+    if !selftest {
+        music.restore_session();
+    }
     let settings = Arc::new(Mutex::new(s));
     let desk = Desk::new(music.clone(), settings.clone());
     if !selftest {
@@ -200,6 +203,9 @@ fn main() {
             Ok(Box::new(app))
         }),
     );
+    if !selftest {
+        music.save_session();
+    }
     desk.stop();
     if selftest {
         let ok = navimusic::ui::SELFTEST_OK.load(Ordering::Relaxed);

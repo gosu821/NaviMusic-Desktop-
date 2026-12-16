@@ -220,6 +220,7 @@ impl Tools {
         args.push(format!("https://music.youtube.com/watch?v={id}"));
         let (ok, out, err) = self.run(&self.ytdlp(), &args, Duration::from_secs(60))?;
         if !ok || out.trim().is_empty() {
+            crate::log::add("NHẠC", &format!("yt-dlp lỗi: {}", err.trim().chars().take(400).collect::<String>()));
             return Err(explain(&err));
         }
         let v: Value = serde_json::from_str(&out).map_err(|e| format!("yt-dlp trả dữ liệu lạ: {e}"))?;
@@ -309,7 +310,13 @@ mod tests {
         // datacenter IPs usually get a bot check; just report what happens
         match t.resolve(&http, "L9igl6Q7LM4") {
             Ok(s) => println!("resolve ok: size {:?} dur {}", s.size, s.duration_ms),
-            Err(e) => println!("resolve: {e}"),
+            Err(e) => {
+                println!("resolve: {e}");
+                let args: Vec<String> = vec!["-v".into(), "--js-runtimes".into(), format!("deno:{}", t.deno().display()), "-J".into(), "https://music.youtube.com/watch?v=L9igl6Q7LM4".into()];
+                if let Ok((ok, out, err)) = t.run(&t.ytdlp(), &args, Duration::from_secs(90)) {
+                    println!("ok={ok} out={} bytes\n{}", out.len(), err.lines().filter(|l| !l.contains("[debug] Loaded")).take(40).collect::<Vec<_>>().join("\n"));
+                }
+            }
         }
     }
 }

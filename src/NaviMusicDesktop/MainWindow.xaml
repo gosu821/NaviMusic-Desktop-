@@ -18,7 +18,7 @@
 
         <!-- Thanh tieu de -->
         <DockPanel Grid.Row="0" LastChildFill="False" VerticalAlignment="Center">
-            <local:DotMatrix DockPanel.Dock="Left" Text="NAVIMUSIC" Dot="4" Foreground="{DynamicResource Text}" VerticalAlignment="Center"/>
+            <local:DotMatrix DockPanel.Dock="Left" Text="NAVIMUSIC" Dot="3" Foreground="{DynamicResource Text}" VerticalAlignment="Center"/>
             <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Fill="{DynamicResource Accent}" Margin="10,0,0,0" VerticalAlignment="Center"/>
             <Border x:Name="StatusPill" DockPanel.Dock="Left" Margin="18,0,0,0" CornerRadius="14" Padding="12,5" BorderThickness="1" BorderBrush="{DynamicResource Line}" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
@@ -53,9 +53,9 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Border Width="230" Height="230" CornerRadius="16" Background="{DynamicResource Card2}" VerticalAlignment="Top" ClipToBounds="True">
+                        <Border Width="210" Height="210" CornerRadius="16" Background="{DynamicResource Card2}" VerticalAlignment="Top" ClipToBounds="True">
                             <Grid>
-                                <local:DotMatrix Text="+" Dot="6" Foreground="{DynamicResource Sub}" Ghost="False" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                <local:DotMatrix Text="+" Dot="4" Foreground="{DynamicResource Sub}" Ghost="False" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 <Border CornerRadius="16">
                                     <Border.Background>
                                         <ImageBrush x:Name="CoverBrush" Stretch="UniformToFill"/>
@@ -130,10 +130,10 @@
                 <StackPanel>
                     <Border Style="{StaticResource CardBox}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource Cap}" Text="MÀN CHỜ TRÊN ESP32 (DESKTOP MODE)"/>
+                            <TextBlock Style="{StaticResource Cap}" Text="MÀN CHỜ"/>
                             <RadioButton x:Name="SvClock" Style="{StaticResource Choice}" GroupName="sv" Content="Đồng hồ" Checked="Saver_Checked"/>
-                            <RadioButton x:Name="SvWall" Style="{StaticResource Choice}" GroupName="sv" Content="Ảnh nền Windows hiện tại" Checked="Saver_Checked"/>
-                            <RadioButton x:Name="SvCustom" Style="{StaticResource Choice}" GroupName="sv" Content="Ảnh tự chọn (trình chiếu)" Checked="Saver_Checked"/>
+                            <RadioButton x:Name="SvWall" Style="{StaticResource Choice}" GroupName="sv" Content="Ảnh nền Windows" Checked="Saver_Checked"/>
+                            <RadioButton x:Name="SvCustom" Style="{StaticResource Choice}" GroupName="sv" Content="Ảnh tự chọn" Checked="Saver_Checked"/>
                             <DockPanel Margin="0,8,0,0">
                                 <TextBlock DockPanel.Dock="Left" Style="{StaticResource Body}" Text="Đổi ảnh sau" Width="110" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="TSec" DockPanel.Dock="Right" Style="{StaticResource Cap}" Width="60" TextAlignment="Right" Margin="0,4,0,0"/>
@@ -147,7 +147,7 @@
                     </Border>
                     <Border Style="{StaticResource CardBox}" x:Name="CustomCard">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource Cap}" Text="ẢNH TỰ CHỌN (TỐI ĐA 20)"/>
+                            <TextBlock Style="{StaticResource Cap}" Text="ẢNH TỰ CHỌN"/>
                             <WrapPanel>
                                 <Button Style="{StaticResource Solid}" Content="Thêm ảnh" Click="AddImg_Click"/>
                                 <Button Style="{StaticResource Pill}" Content="Xóa hết" Click="ClearImg_Click"/>

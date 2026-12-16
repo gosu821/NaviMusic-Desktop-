@@ -77,10 +77,10 @@ namespace NaviMusicDesktop
             var now = DateTime.Now;
             DClock.Text = now.ToString("HH:mm");
             TDate.Text = now.ToString("dddd, dd/MM/yyyy", new System.Globalization.CultureInfo("vi-VN"));
-            DCpu.Text = D.Cpu >= 0 ? D.Cpu + "%" : "--";
-            DRam.Text = D.Ram >= 0 ? D.Ram + "%" : "--";
-            DBat.Text = D.Bat >= 0 ? D.Bat + "%" : "AC";
-            TBatCap.Text = D.Bat < 0 ? "NGUỒN" : (D.Chg ? "PIN +" : "PIN");
+            DCpu.Text = D.Cpu >= 0 ? D.Cpu.ToString() : "--";
+            DRam.Text = D.Ram >= 0 ? D.Ram.ToString() : "--";
+            DBat.Text = D.Bat >= 0 ? D.Bat.ToString() : "AC";
+            TBatCap.Text = D.Bat < 0 ? "NGUỒN" : (D.Chg ? "PIN % +" : "PIN %");
 
             // ESP32
             TEsp.Text = con ? D.Link.DeviceName + (D.EspFw.Length > 0 ? " · firmware " + D.EspFw : "") : "Chưa kết nối";

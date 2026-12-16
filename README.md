@@ -34,5 +34,5 @@ Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json`.
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- **v1.1.0** (2026-12-17): icon kieu Nothing + tu cai loi tat Desktop/Start Menu, tich hop ytm-rs (tim nhac, phat, tiep theo), ESP32 hien bai tiep theo
+- **v1.1.1** (2026-12-17): nhan ra ytm-rs 0.4.2 (chua co hang cho) va bao ro, tim ytm-rs ban portable de nut Phat chay
 <!-- CHANGELOG:END -->

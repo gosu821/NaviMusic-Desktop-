@@ -23,7 +23,7 @@
             <Border x:Name="StatusPill" DockPanel.Dock="Left" Margin="18,0,0,0" CornerRadius="14" Padding="12,5" BorderThickness="1" BorderBrush="{DynamicResource Line}" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="{DynamicResource Accent}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBlock x:Name="StatusText" Text="Đang tìm ESP32…" Style="{StaticResource Sub}" Foreground="{DynamicResource Text}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="StatusText" Text="Đang tìm ESP32…" Style="{StaticResource SubText}" Foreground="{DynamicResource Text}" VerticalAlignment="Center"/>
                 </StackPanel>
             </Border>
             <Button DockPanel.Dock="Right" Style="{StaticResource Chrome}" Content="&#xE8BB;" Click="Close_Click" ToolTip="Thu xuống khay" WindowChrome.IsHitTestVisibleInChrome="True"/>
@@ -47,7 +47,7 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="300"/>
                 </Grid.ColumnDefinitions>
-                <Border Style="{StaticResource Card}" Grid.Column="0">
+                <Border Style="{StaticResource CardBox}" Grid.Column="0">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -83,21 +83,21 @@
                                 <TextBlock x:Name="TVol" DockPanel.Dock="Right" Style="{StaticResource Cap}" Width="36" TextAlignment="Right" Margin="0,2,0,0"/>
                                 <Slider x:Name="VolSlider" Minimum="0" Maximum="100" Foreground="{DynamicResource Accent}" ValueChanged="Vol_Changed" PreviewMouseUp="Vol_Up"/>
                             </DockPanel>
-                            <TextBlock x:Name="TLyr" Style="{StaticResource Sub}" Margin="0,10,0,0"/>
-                            <TextBlock x:Name="TCover" Style="{StaticResource Sub}" Margin="0,2,0,0"/>
+                            <TextBlock x:Name="TLyr" Style="{StaticResource SubText}" Margin="0,10,0,0"/>
+                            <TextBlock x:Name="TCover" Style="{StaticResource SubText}" Margin="0,2,0,0"/>
                         </StackPanel>
                     </Grid>
                 </Border>
 
                 <StackPanel Grid.Column="1">
-                    <Border Style="{StaticResource Card}">
+                    <Border Style="{StaticResource CardBox}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource Cap}" Text="GIỜ"/>
                             <local:DotMatrix x:Name="DClock" Text="00:00" Dot="7" Foreground="{DynamicResource Text}"/>
-                            <TextBlock x:Name="TDate" Style="{StaticResource Sub}" Margin="0,10,0,0"/>
+                            <TextBlock x:Name="TDate" Style="{StaticResource SubText}" Margin="0,10,0,0"/>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Card}">
+                    <Border Style="{StaticResource CardBox}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource Cap}" Text="MÁY TÍNH"/>
                             <Grid>
@@ -117,11 +117,11 @@
                             </Grid>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Card}">
+                    <Border Style="{StaticResource CardBox}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource Cap}" Text="ESP32"/>
                             <TextBlock x:Name="TEsp" Style="{StaticResource Body}"/>
-                            <TextBlock x:Name="TEsp2" Style="{StaticResource Sub}" Margin="0,4,0,0"/>
+                            <TextBlock x:Name="TEsp2" Style="{StaticResource SubText}" Margin="0,4,0,0"/>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -130,7 +130,7 @@
             <!-- ================= MAN CHO ================= -->
             <ScrollViewer x:Name="PageSaver" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <Border Style="{StaticResource Card}">
+                    <Border Style="{StaticResource CardBox}">
                         <StackPanel>
                             <TextBlock Style="{StaticResource Cap}" Text="MÀN CHỜ TRÊN ESP32 (DESKTOP MODE)"/>
                             <RadioButton x:Name="SvClock" Style="{StaticResource Choice}" GroupName="sv" Content="Đồng hồ" Checked="Saver_Checked"/>
@@ -141,13 +141,13 @@
                                 <TextBlock x:Name="TSec" DockPanel.Dock="Right" Style="{StaticResource Cap}" Width="60" TextAlignment="Right" Margin="0,4,0,0"/>
                                 <Slider x:Name="SecSlider" Minimum="10" Maximum="600" TickFrequency="10" IsSnapToTickEnabled="True" ValueChanged="Sec_Changed" PreviewMouseUp="Sec_Up" VerticalAlignment="Center"/>
                             </DockPanel>
-                            <TextBlock x:Name="TSaver" Style="{StaticResource Sub}" Margin="0,8,0,0"/>
+                            <TextBlock x:Name="TSaver" Style="{StaticResource SubText}" Margin="0,8,0,0"/>
                             <WrapPanel Margin="0,12,0,0">
                                 <Button Style="{StaticResource Pill}" Content="Gửi lại lên ESP32" Click="SaverResend_Click"/>
                             </WrapPanel>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Card}" x:Name="CustomCard">
+                    <Border Style="{StaticResource CardBox}" x:Name="CustomCard">
                         <StackPanel>
                             <TextBlock Style="{StaticResource Cap}" Text="ẢNH TỰ CHỌN (TỐI ĐA 20)"/>
                             <WrapPanel>
@@ -165,7 +165,7 @@
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                     <StackPanel>
-                        <Border Style="{StaticResource Card}">
+                        <Border Style="{StaticResource CardBox}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource Cap}" Text="GIAO DIỆN"/>
                                 <RadioButton x:Name="ThLight" Style="{StaticResource Choice}" GroupName="th" Content="Sáng" Checked="ThemeOpt_Checked"/>
@@ -173,22 +173,22 @@
                                 <RadioButton x:Name="ThSys" Style="{StaticResource Choice}" GroupName="th" Content="Theo Windows" Checked="ThemeOpt_Checked"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource Card}">
+                        <Border Style="{StaticResource CardBox}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource Cap}" Text="CHUNG"/>
                                 <CheckBox x:Name="SwAuto" Style="{StaticResource Switch}" Content="Khởi động cùng Windows" Click="Sw_Click"/>
                                 <CheckBox x:Name="SwLyr" Style="{StaticResource Switch}" Content="Lời bài hát trên ESP32" Click="Sw_Click"/>
-                                <TextBlock Style="{StaticResource Sub}" Text="Đóng cửa sổ: app vẫn chạy ở khay hệ thống. Thoát hẳn: chuột phải biểu tượng ở khay, chọn Thoát."/>
+                                <TextBlock Style="{StaticResource SubText}" Text="Đóng cửa sổ: app vẫn chạy ở khay hệ thống. Thoát hẳn: chuột phải biểu tượng ở khay, chọn Thoát."/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
                     <StackPanel Grid.Column="1">
-                        <Border Style="{StaticResource Card}">
+                        <Border Style="{StaticResource CardBox}">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource Cap}" Text="CẬP NHẬT"/>
                                 <TextBlock x:Name="TVer" Style="{StaticResource Body}"/>
-                                <TextBlock x:Name="TUpd" Style="{StaticResource Sub}" Margin="0,4,0,12"/>
-                                <TextBlock Style="{StaticResource Sub}" Text="Token GitHub (chỉ đọc, chỉ lưu trên máy này):" Margin="0,0,0,6"/>
+                                <TextBlock x:Name="TUpd" Style="{StaticResource SubText}" Margin="0,4,0,12"/>
+                                <TextBlock Style="{StaticResource SubText}" Text="Token GitHub (chỉ đọc, chỉ lưu trên máy này):" Margin="0,0,0,6"/>
                                 <PasswordBox x:Name="Tok" Style="{StaticResource Field}" PasswordChanged="Tok_Changed"/>
                                 <CheckBox x:Name="SwChk" Style="{StaticResource Switch}" Content="Tự kiểm tra bản mới" Click="Sw_Click"/>
                                 <CheckBox x:Name="SwNoti" Style="{StaticResource Switch}" Content="Thông báo khi có bản mới" Click="Sw_Click"/>
@@ -199,7 +199,7 @@
                                     <Button x:Name="BtnFw" Style="{StaticResource Pill}" Content="Cập nhật ESP32" Click="UpdFw_Click"/>
                                 </WrapPanel>
                                 <ProgressBar x:Name="UpdBar" Style="{StaticResource Bar}" Maximum="100" Margin="0,8,0,6" Visibility="Collapsed"/>
-                                <TextBlock x:Name="TUpdMsg" Style="{StaticResource Sub}"/>
+                                <TextBlock x:Name="TUpdMsg" Style="{StaticResource SubText}"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -207,7 +207,7 @@
             </ScrollViewer>
 
             <!-- ================= NHAT KY ================= -->
-            <Border x:Name="PageLog" Style="{StaticResource Card}" Visibility="Collapsed">
+            <Border x:Name="PageLog" Style="{StaticResource CardBox}" Visibility="Collapsed">
                 <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto">
                     <TextBlock x:Name="TLog" FontFamily="{StaticResource Mono}" FontSize="12" Foreground="{DynamicResource Text}" TextWrapping="Wrap"/>
                 </ScrollViewer>

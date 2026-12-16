@@ -18,6 +18,9 @@ namespace NaviMusicDesktop
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            DispatcherUnhandledException += (s, a) => { Crash(a.Exception); a.Handled = true; };
+            AppDomain.CurrentDomain.UnhandledException += (s, a) => Crash(a.ExceptionObject as Exception);
+            TaskScheduler.UnobservedTaskException += (s, a) => { Log.Add("APP", "Lỗi nền: " + a.Exception?.GetBaseException().Message); a.SetObserved(); };
             single = new Mutex(true, "NaviMusicDesktop.single", out bool first);
             if (!first) { NativeShow.Signal(); Shutdown(); return; }
             S = Settings.Load();
@@ -31,6 +34,15 @@ namespace NaviMusicDesktop
             NativeShow.Listen(() => Dispatcher.Invoke(ShowMain));
             if (!e.Args.Contains("--tray")) ShowMain();
             _ = UpdateLoop();
+        }
+
+        /// <summary>Ghi loi vao %APPDATA%\NaviMusicDesktop\crash.log va bao cho nguoi dung.</summary>
+        static void Crash(Exception ex)
+        {
+            string t = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + ex + "\r\n\r\n";
+            try { System.IO.Directory.CreateDirectory(Settings.Dir); System.IO.File.AppendAllText(System.IO.Path.Combine(Settings.Dir, "crash.log"), t); } catch { }
+            Log.Add("LỖI", ex?.Message ?? "?");
+            try { MessageBox.Show("NaviMusic Desktop gặp lỗi:\n" + ex?.Message + "\n\nChi tiết: " + System.IO.Path.Combine(Settings.Dir, "crash.log"), "NaviMusic Desktop", MessageBoxButton.OK, MessageBoxImage.Error); } catch { }
         }
 
         public void ShowMain()

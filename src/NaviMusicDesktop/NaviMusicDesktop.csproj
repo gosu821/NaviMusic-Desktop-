@@ -11,7 +11,7 @@
     <AssemblyName>NaviMusicDesktop</AssemblyName>
     <RootNamespace>NaviMusicDesktop</RootNamespace>
     <!-- Phien ban app: CI doc so nay de tao Release v<Version> -->
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <Product>NaviMusic Desktop</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>

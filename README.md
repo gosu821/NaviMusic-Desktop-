@@ -34,5 +34,5 @@ Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json`.
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- **v1.0.4** (2026-12-16): hoi phien ban ESP32, nhan ra 8.36, nut Nap file .bin de cap nhat ESP32 khong can token
+- **v1.1.0** (2026-12-17): icon kieu Nothing + tu cai loi tat Desktop/Start Menu, tich hop ytm-rs (tim nhac, phat, tiep theo), ESP32 hien bai tiep theo
 <!-- CHANGELOG:END -->

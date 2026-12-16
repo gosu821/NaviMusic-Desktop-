@@ -456,8 +456,12 @@ impl NaviApp {
             .inner_margin(Margin::same(20))
             .outer_margin(Margin::same(6))
             .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                add(ui)
+                // the luon xep doc, ke ca khi nam trong hang ngang
+                ui.vertical(|ui| {
+                    ui.set_width(ui.available_width());
+                    add(ui)
+                })
+                .inner
             })
             .inner
     }

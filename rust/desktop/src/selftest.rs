@@ -232,10 +232,16 @@ pub fn run(out: &str) -> i32 {
             Lyrics::default().fetch(&net::LyricsHttp, "Lạc Trôi", "Sơn Tùng M-TP", "", 233_000);
         let n = lines.map(|l| l.len()).unwrap_or(0);
         if n > 5 {
-            Ok(format!("{n} dòng từ {src}"))
-        } else {
-            Err(format!("chỉ {n} dòng ({src})"))
+            return Ok(format!("{n} dòng từ {src}"));
         }
+        // chan doan: loi tung nguon (log) va tra loi tho cua LRCLIB
+        let errs: Vec<String> = navimusic_core::log::snapshot().into_iter().filter(|l| l.contains("LỜI")).collect();
+        let probe = match navimusic_core::lyrics::Http::get(&net::LyricsHttp, "https://lrclib.net/api/search?track_name=L%E1%BA%A1c%20Tr%C3%B4i&artist_name=S%C6%A1n%20T%C3%B9ng", &[]) {
+            Ok(Some(b)) => format!("LRCLIB trả {} byte: {}", b.len(), b.chars().take(300).collect::<String>()),
+            Ok(None) => "LRCLIB trả mã lỗi HTTP".into(),
+            Err(e) => format!("LRCLIB lỗi mạng: {e}"),
+        };
+        Err(format!("chỉ {n} dòng ({src}); {probe}; log: {errs:?}"))
     });
 
     let got = Arc::new(Mutex::new(Vec::new()));

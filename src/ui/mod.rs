@@ -708,6 +708,9 @@ impl eframe::App for App {
             let see_through = crate::acrylic::on();
             if !see_through {
                 ui.painter().rect_filled(full, 0, p.ink);
+            } else {
+                // tint over the blurred desktop (Windows 10 acrylic stays rather light)
+                ui.painter().rect_filled(full, 0, if p.dark { Color32::from_black_alpha(115) } else { Color32::from_white_alpha(80) });
             }
             let cover = self.music.now().song.map(|s| crate::img::big_thumb(&s.thumb, 120)).unwrap_or_default();
             if let Some(img) = self.img.blurred(&cover) {

@@ -40,5 +40,5 @@ Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json` (giữ
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- **v2.4.1** (2026-12-17): nền kính mờ tối hơn, chữ phụ rõ hơn
+- **v2.4.2** (2026-12-17): thêm lớp tối trên nền kính mờ để chữ rõ
 <!-- CHANGELOG:END -->

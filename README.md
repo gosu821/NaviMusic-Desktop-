@@ -12,6 +12,7 @@ Từ bản 3.0, phần nghe nhạc là **[ytm-rs](https://github.com/grapedjuice
 ## Tính năng
 - **Toàn bộ giao diện và trình phát của ytm-rs** (0.4.2, nhánh main): trang chủ, khám phá, thư viện, tìm kiếm, nghệ sĩ, đĩa nhạc, danh sách phát; màn Đang phát với lời bài hát lớn chạy theo nhạc (karaoke từng chữ khi có), 30 chủ đề giao diện có kính mờ thật, mini player, bộ chỉnh âm, crossfade, Last.fm, Discord, phím tắt, khay hệ thống.
 - Đăng nhập Google bằng cửa sổ của ytm-rs. Lần đầu mở bản 3.0, app tự dùng lại đăng nhập đã có ở bản 2.x (`%APPDATA%\NaviMusicDesktop\account.json`) nên không phải đăng nhập lại.
+- Chạy tách riêng với ytm-rs nếu máy có cài: dữ liệu ở `%APPDATA%\NaviMusicDesktop\ytm`, đăng nhập và mục khởi động cùng Windows riêng.
 - Chỉ phát trực tuyến: nút Tải bài, mục Tải xuống và mục Cài đặt › Tải xuống của ytm-rs bị tắt.
 - **Cài đặt › ESP32**: trạng thái kết nối, phiên bản firmware, CPU / RAM / pin; gửi tên bài, ca sĩ, **bài tiếp theo** (từ hàng chờ), ảnh bìa, lời bài hát chạy theo nhạc lên ESP32. Nút và cử chỉ trên ESP32 điều khiển phát / dừng, bài trước / sau của app (như phím media), âm lượng Windows.
 - Vẫn nhận nhạc từ trình phát khác trên Windows (Spotify, trình duyệt, ...) khi app không phát.

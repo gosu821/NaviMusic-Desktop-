@@ -89,6 +89,8 @@ pub const DEFAULT_SIZE: [f32; 2] = [1200.0, 780.0];
 pub const MIN_SIZE: [f32; 2] = [760.0, 480.0];
 
 fn main() -> eframe::Result {
+    // NaviMusic: its own profile, apart from any ytm-rs on this computer.
+    nav::own_profile();
     // glibc gives each thread that allocates its own heap (up to 8 per core), and what a
     // song frees in one isn't reused by the next song's threads: on Linux the app grew a
     // few MB with every song. Two heaps keep the freed memory in use. And big blocks (a

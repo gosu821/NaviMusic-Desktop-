@@ -90,7 +90,8 @@ mod imp {
     use windows::core::{HSTRING, PCWSTR};
 
     const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-    const NAME: &str = "ytm-rs";
+    // NaviMusic: its own entry, so it never turns a ytm-rs on this computer on or off.
+    const NAME: &str = "NaviMusicDesktop";
 
     pub fn set(on: bool, exe: &Path) -> anyhow::Result<()> {
         let (key, name) = (HSTRING::from(KEY), HSTRING::from(NAME));

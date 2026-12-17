@@ -210,3 +210,17 @@ pub fn import_sign_in(data_dir: &std::path::Path) {
         log::add("TÀI KHOẢN", "Đã dùng lại đăng nhập Google của bản 2.x");
     }
 }
+
+/// NaviMusic keeps its own profile, apart from a ytm-rs installed on the same computer: its own data
+/// folder (%APPDATA%\NaviMusicDesktop\ytm), and with it its own single-instance pipe and sign-in
+/// entries. Without this, a running ytm-rs would take this app's launch as its own and show itself.
+/// First thing in main, while the process has one thread.
+pub fn own_profile() {
+    if std::env::var_os("YTM_DATA_DIR").is_some() {
+        return;
+    }
+    let dir = settings::dir().join("ytm");
+    let _ = std::fs::create_dir_all(&dir);
+    // SAFETY: called before any other thread starts.
+    unsafe { std::env::set_var("YTM_DATA_DIR", &dir) };
+}

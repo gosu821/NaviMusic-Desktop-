@@ -40,5 +40,5 @@ Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json` (giữ
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- **v2.1.2** (2026-12-17): hiện chữ Trung, Nhật, Hàn trong tên bài
+- **v2.1.3** (2026-12-17): thông báo rõ khi không lấy được cookie từ Chrome, Edge, Firefox
 <!-- CHANGELOG:END -->

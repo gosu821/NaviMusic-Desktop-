@@ -40,5 +40,5 @@ Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json` (giữ
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- **v2.3.0** (2026-12-17): Cài đặt và các trang gọn hơn, menu popup cũng là kính
+- **v2.4.0** (2026-12-17): nền kính mờ acrylic xuyên thấy desktop (Windows 10 và 11)
 <!-- CHANGELOG:END -->

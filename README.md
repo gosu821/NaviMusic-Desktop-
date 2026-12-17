@@ -40,5 +40,5 @@ Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json` (giữ
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- **v2.1.1** (2026-12-17): cookie trình duyệt lỗi thì phát không kèm đăng nhập, dừng tự bỏ bài sau 3 bài lỗi, chữ Việt trong Nhật ký
+- **v2.1.2** (2026-12-17): hiện chữ Trung, Nhật, Hàn trong tên bài
 <!-- CHANGELOG:END -->

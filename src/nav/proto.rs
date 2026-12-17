@@ -126,12 +126,15 @@ pub fn lyr_clear(id: u8) -> Vec<u8> {
 }
 
 /// Lyrics: [0x41,id,count u16,1] then per line [0x42,id,idx u16,part,parts,(t_ms u32 + UTF-8)].
+/// Lines with word timing also get [0x44,id,idx u16,first,count, count x (end byte u8, start u16, dur u16)]:
+/// each word ends at that byte of the line's UTF-8, starts `start` ms after the line, lasts `dur` ms.
 pub fn lyr_all(id: u8, lines: &[LrcLine], mtu: usize) -> Vec<Vec<u8>> {
     let chunk = (mtu as i64 - 3 - 6).clamp(10, 230) as usize;
     let cnt = lines.len();
     let mut list = vec![vec![0x41, id, (cnt & 0xFF) as u8, ((cnt >> 8) & 0xFF) as u8, 1]];
+    let mut words = Vec::new();
     for (i, l) in lines.iter().enumerate() {
-        let mut tx: Vec<u8> = l.text.nfc().collect::<String>().into_bytes();
+        let (mut tx, ends) = line_bytes(l);
         if tx.len() > 150 {
             let mut n = 150;
             while n > 0 && (tx[n] & 0xC0) == 0x80 {
@@ -149,8 +152,42 @@ pub fn lyr_all(id: u8, lines: &[LrcLine], mtu: usize) -> Vec<Vec<u8>> {
             pk.extend_from_slice(&pl[p * chunk..p * chunk + n]);
             list.push(pk);
         }
+        // word timing: only the words inside the (possibly shortened) text
+        let ws: Vec<(u8, u16, u16)> = l
+            .words
+            .iter()
+            .zip(ends)
+            .filter(|(_, e)| *e > 0 && *e <= tx.len())
+            .map(|(w, e)| (e as u8, (w.t - l.t).clamp(0, 65535) as u16, w.dur.clamp(1, 65535) as u16))
+            .collect();
+        let per = ((mtu as i64 - 3 - 6) / 5).clamp(2, 40) as usize;
+        for (k, c) in ws.chunks(per).enumerate() {
+            let mut pk = vec![0x44, id, (i & 0xFF) as u8, ((i >> 8) & 0xFF) as u8, (k * per) as u8, c.len() as u8];
+            for (e, st, d) in c {
+                pk.push(*e);
+                pk.extend_from_slice(&st.to_le_bytes());
+                pk.extend_from_slice(&d.to_le_bytes());
+            }
+            words.push(pk);
+        }
     }
+    // word timing after every line: the ESP32 keeps it beside lines it already has
+    list.extend(words);
     list
+}
+
+/// A line's NFC UTF-8, and where each of its words ends in it (empty without word timing).
+fn line_bytes(l: &LrcLine) -> (Vec<u8>, Vec<usize>) {
+    if l.words.is_empty() {
+        return (l.text.nfc().collect::<String>().into_bytes(), vec![]);
+    }
+    let mut tx = Vec::new();
+    let mut ends = Vec::new();
+    for w in &l.words {
+        tx.extend(w.text.nfc().collect::<String>().into_bytes());
+        ends.push(tx.len());
+    }
+    (tx, ends)
 }
 
 pub fn lyr_sync(id: u8, pos_ms: i64, playing: bool) -> Vec<u8> {
@@ -218,6 +255,21 @@ mod tests {
     }
 
     #[test]
+    fn lyrics_word_timing() {
+        use crate::nav::lrc::Word;
+        let w = |t, dur, s: &str| Word { t, dur, text: s.into() };
+        let l = LrcLine { t: 1000, text: String::new(), words: vec![w(1000, 300, "Một "), w(1400, 500, "hai")] };
+        let lp = lyr_all(3, &[l], 247);
+        let line = lp.iter().find(|p| p[0] == 0x42).unwrap();
+        assert_eq!(&line[10..], "Một hai".as_bytes());
+        let wp = lp.iter().find(|p| p[0] == 0x44).unwrap();
+        assert_eq!(&wp[..6], &[0x44, 3, 0, 0, 0, 2]);
+        // "Một " is 6 bytes (ộ is 3), starts at 0 ms for 300; "hai" ends at 9, starts 400 ms later for 500
+        assert_eq!(&wp[6..], &[6, 0, 0, 44, 1, 9, 144, 1, 244, 1]);
+        assert_eq!(lp.last().unwrap()[0], 0x44);
+    }
+
+    #[test]
     fn uuids() {
         assert_eq!(SVC.to_string(), "7a5c0001-6d1e-4f3a-9b52-0c3d8e1f2a10");
         assert_eq!(OTA.to_string(), "7a5c000d-6d1e-4f3a-9b52-0c3d8e1f2a10");
@@ -270,7 +322,7 @@ mod tests {
 
     #[test]
     fn lyrics() {
-        let lines = vec![LrcLine { t: 1500, text: "Một hai ba".into() }, LrcLine { t: 70000, text: "ố".repeat(120) }];
+        let lines = vec![LrcLine { t: 1500, text: "Một hai ba".into(), ..Default::default() }, LrcLine { t: 70000, text: "ố".repeat(120), ..Default::default() }];
         let lp = lyr_all(7, &lines, 40);
         assert_eq!(lp[0], vec![0x41, 7, 2, 0, 1]);
         let mut got: std::collections::BTreeMap<usize, Vec<u8>> = Default::default();

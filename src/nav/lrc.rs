@@ -5,9 +5,20 @@ use std::sync::LazyLock;
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct LrcLine {
     pub t: i64,
+    pub text: String,
+    /// Word (or syllable) timing when the source has it; empty for line-synced lyrics.
+    /// The words' texts put together make `text`.
+    pub words: Vec<Word>,
+}
+
+/// One timed piece of a line, times in ms from the song's start.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Word {
+    pub t: i64,
+    pub dur: i64,
     pub text: String,
 }
 
@@ -51,7 +62,7 @@ pub fn parse(text: &str) -> Vec<LrcLine> {
                 2 => f.parse::<i64>().unwrap_or(0) * 10,
                 _ => f[..3].parse().unwrap_or(0),
             };
-            o.push(LrcLine { t: mm * 60000 + ss * 1000 + frac, text: body.clone() });
+            o.push(LrcLine { t: mm * 60000 + ss * 1000 + frac, text: body.clone(), ..Default::default() });
         }
     }
     o.sort_by_key(|l| l.t);
@@ -193,7 +204,7 @@ mod tests {
 
     #[test]
     fn scoring() {
-        let c = LrcCand { lines: (0..20).map(|i| LrcLine { t: 10000 + i * 9000, text: "x".into() }).collect(), src: "s".into(), rep_dur_ms: 200000 };
+        let c = LrcCand { lines: (0..20).map(|i| LrcLine { t: 10000 + i * 9000, text: "x".into(), ..Default::default() }).collect(), src: "s".into(), rep_dur_ms: 200000 };
         assert_eq!(score(&c, 200000), 100);
         assert!(score(&c, 120000) < 45);
     }

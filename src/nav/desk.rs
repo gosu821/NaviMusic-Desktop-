@@ -568,6 +568,30 @@ impl Desk {
             }
             return;
         }
+        // this app's player: the lyrics Now playing shows (ytm-rs's sources, word timing when they have it)
+        if n.internal {
+            let m = self.music.now();
+            let (key, lines, status) = match (&m.lyrics, m.lyrics_loading) {
+                (Some(a), _) => {
+                    let words = a.lines.iter().any(|x| !x.words.is_empty());
+                    (format!("{}|{}", n.key(), a.key), Some(a.lines.clone()).filter(|x| !x.is_empty()), format!("{} · {} dòng{}", a.src, a.lines.len(), if words { " · chạy từng chữ" } else { "" }))
+                }
+                (None, true) => ("loading".to_string(), None, "Đang tra lời…".to_string()),
+                (None, false) => (format!("{}|none", n.key()), None, "Không có lời có thời gian cho bài này".to_string()),
+            };
+            if key != l.lyr_key {
+                l.lyr_key = key;
+                l.lyr_id = l.lyr_id.wrapping_add(1);
+                self.link.clear(Q::Lyr);
+                self.link.send(proto::LYR, proto::lyr_clear(l.lyr_id), Q::Lyr);
+                l.lyr_sent_key.clear();
+                let mut v = self.view.lock();
+                v.lyr_lines = lines;
+                v.lyr_status = status;
+            }
+            self.lyr_send(l, &n);
+            return;
+        }
         // result of a lookup
         if let Some((key, lines, src)) = l.lyr_result.lock().take()
             && key == l.lyr_key
@@ -600,11 +624,16 @@ impl Desk {
             });
             return;
         }
-        let lines = self.view.lock().lyr_lines.clone();
-        let Some(lines) = lines else { return };
         if busy || n.key() != l.lyr_key {
             return;
         }
+        self.lyr_send(l, &n);
+    }
+
+    /// Send the lyrics once, then keep the ESP32's position in step.
+    fn lyr_send(&self, l: &mut Loop, n: &Shown) {
+        let lines = self.view.lock().lyr_lines.clone();
+        let Some(lines) = lines else { return };
         if l.lyr_sent_key != l.lyr_key {
             self.link.send_all(proto::LYR, proto::lyr_all(l.lyr_id, &lines, self.link.mtu()), Q::Lyr);
             l.lyr_sent_key = l.lyr_key.clone();

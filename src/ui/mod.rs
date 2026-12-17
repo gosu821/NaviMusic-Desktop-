@@ -2512,6 +2512,8 @@ impl eframe::App for App {
                 loading: self.buffering || self.resume_at.is_some(),
                 pos_ms: self.resume_at.unwrap_or_else(|| self.audio.status.position()).as_millis() as i64,
                 dur_ms: cur.and_then(|t| t.duration).map(|d| d as i64 * 1000).unwrap_or_else(|| self.audio.status.duration_ms.load(Ordering::Relaxed) as i64),
+                lyrics: self.esp_lyrics(),
+                lyrics_loading: self.playing_id().is_some() && self.lyrics.as_ref().map(|(id, _)| id.as_str()) != self.playing_id(),
             });
             if crate::nav::take_quit() {
                 self.quit(ctx);
@@ -3687,6 +3689,21 @@ fn too_big(size: egui::Vec2, monitor: egui::Vec2) -> bool {
 /// Whether this is the installed or the portable app, or the .deb, the .rpm, the Arch
 /// package or a Flatpak (which only say a new version is out): updates only apply there.
 /// It can't change while running, and the check touches the disk, so it runs once.
+impl App {
+    /// NaviMusic: the timed lyrics Now playing shows for this song, for the ESP32.
+    fn esp_lyrics(&self) -> Option<std::sync::Arc<crate::nav::AppLyrics>> {
+        let id = self.playing_id()?;
+        let (lid, _) = self.lyrics.as_ref()?;
+        if lid != id {
+            return None;
+        }
+        let l = self.lyric_choice().filter(|l| l.sync != crate::lyrics::Sync::None)?;
+        let off = self.lyric_prefs.offset(id, l.provider, l.sync == crate::lyrics::Sync::Word);
+        let key = format!("{id}|{}|{}|{off}", l.provider.key(), l.lines.len());
+        Some(crate::nav::app_lyrics(&key, || crate::nav::AppLyrics { lines: crate::nav::from_app(l, off), src: l.provider.name().to_string(), ..Default::default() }))
+    }
+}
+
 fn updatable() -> bool {
     // NaviMusic updates itself from its own releases (Settings › ESP32), never from ytm-rs's.
     if !crate::nav::UPSTREAM_UPDATES {

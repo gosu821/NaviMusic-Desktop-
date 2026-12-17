@@ -45,6 +45,48 @@ pub struct NowSnap {
     pub loading: bool,
     pub pos_ms: i64,
     pub dur_ms: i64,
+    /// The app's own timed lyrics for this song (what Now playing shows, word timing included).
+    pub lyrics: Option<Arc<AppLyrics>>,
+    /// The app is still looking the song's lyrics up.
+    pub lyrics_loading: bool,
+}
+
+#[derive(Debug, Default)]
+pub struct AppLyrics {
+    /// Changes when the song, the source or the offset changes.
+    pub key: String,
+    pub lines: Vec<lrc::LrcLine>,
+    /// Source name, shown in Settings › ESP32.
+    pub src: String,
+}
+
+/// The app's lyrics for `key`, made by `make` only when the key changes (the UI calls this every frame).
+pub fn app_lyrics(key: &str, make: impl FnOnce() -> AppLyrics) -> Arc<AppLyrics> {
+    static LAST: Mutex<Option<Arc<AppLyrics>>> = Mutex::new(None);
+    let mut last = LAST.lock();
+    if let Some(a) = last.as_ref().filter(|a| a.key == key) {
+        return a.clone();
+    }
+    let a = Arc::new(AppLyrics { key: key.to_string(), ..make() });
+    *last = Some(a.clone());
+    a
+}
+
+/// ytm-rs's lyrics as the ESP32 lines, shifted by the listener's lyrics offset (seconds).
+pub fn from_app(l: &crate::lyrics::Lyrics, offset_s: f64) -> Vec<lrc::LrcLine> {
+    let sh = (offset_s * 1000.0).round() as i64;
+    l.lines
+        .iter()
+        .filter(|x| !x.instrumental)
+        .map(|x| {
+            let parts: Vec<&crate::lyrics::Part> = x.parts.iter().filter(|p| !p.bg).collect();
+            lrc::LrcLine {
+                t: i64::from(x.start) + sh,
+                text: x.text.clone(),
+                words: parts.iter().map(|p| lrc::Word { t: i64::from(p.start) + sh, dur: i64::from(p.dur), text: p.text.clone() }).collect(),
+            }
+        })
+        .collect()
 }
 
 /// Between the UI's player and the ESP32 loop: the song from the UI, play state and position straight

@@ -14,7 +14,7 @@ Từ bản 3.0, phần nghe nhạc là **[ytm-rs](https://github.com/grapedjuice
 - Đăng nhập Google bằng cửa sổ của ytm-rs. Lần đầu mở bản 3.0, app tự dùng lại đăng nhập đã có ở bản 2.x (`%APPDATA%\NaviMusicDesktop\account.json`) nên không phải đăng nhập lại.
 - Chạy tách riêng với ytm-rs nếu máy có cài: dữ liệu ở `%APPDATA%\NaviMusicDesktop\ytm`, đăng nhập và mục khởi động cùng Windows riêng.
 - Chỉ phát trực tuyến: nút Tải bài, mục Tải xuống và mục Cài đặt › Tải xuống của ytm-rs bị tắt.
-- **Cài đặt › ESP32**: trạng thái kết nối, phiên bản firmware, CPU / RAM / pin; gửi tên bài, ca sĩ, **bài tiếp theo** (từ hàng chờ), ảnh bìa, lời bài hát chạy theo nhạc lên ESP32. Nút và cử chỉ trên ESP32 điều khiển phát / dừng, bài trước / sau của app (như phím media), âm lượng Windows.
+- **Cài đặt › ESP32**: trạng thái kết nối, phiên bản firmware, CPU / RAM / pin; gửi tên bài, ca sĩ, **bài tiếp theo** (từ hàng chờ), ảnh bìa, lời bài hát lên ESP32. Lời là đúng lời app đang hiện (nguồn và độ lệch theo cài đặt Lyrics của app), kèm thời gian từng chữ khi nguồn có karaoke, để ESP32 (firmware 8.40 trở lên) cho câu đang hát sáng dần từng chữ. Nút và cử chỉ trên ESP32 điều khiển phát / dừng, bài trước / sau của app (như phím media), âm lượng Windows.
 - Vẫn nhận nhạc từ trình phát khác trên Windows (Spotify, trình duyệt, ...) khi app không phát.
 - Màn chờ ESP32: đồng hồ, ảnh nền Windows hoặc ảnh tự chọn (tối đa 20 ảnh, chỉnh thời gian đổi ảnh); bật / tắt lời trên ESP32; âm lượng laptop.
 - **Tự theo ytm-rs nightly**: mỗi 3 giờ GitHub Actions xem ytm-rs có bản nightly mới không; có thì ghép vào, tăng phiên bản (3.0.x), chạy thử, build và phát hành, app trên máy tự thấy bản mới như mọi lần cập nhật. Nếu ghép bị xung đột với phần NaviMusic thì dừng, không phát hành bản lỗi.

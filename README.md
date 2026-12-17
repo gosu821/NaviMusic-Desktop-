@@ -31,5 +31,5 @@ Từ bản 3.0, phần nghe nhạc là **[ytm-rs](https://github.com/grapedjuice
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- **v2.4.2** (2026-12-17): thêm lớp tối trên nền kính mờ để chữ rõ
+- **v3.0.0** (2026-12-17): app dựa trên ytm-rs (GPL-3.0), thêm ESP32 desktop mode
 <!-- CHANGELOG:END -->

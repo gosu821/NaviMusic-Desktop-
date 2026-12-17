@@ -40,5 +40,5 @@ Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json` (giữ
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- **v2.1.4** (2026-12-17): Đăng nhập bằng Chrome riêng, lấy cookie qua DevTools
+- **v2.2.0** (2026-12-17): giao diện gọn hơn, khung kính nổi toàn app, sidebar đơn giản
 <!-- CHANGELOG:END -->

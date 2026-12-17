@@ -23,7 +23,7 @@ localzone = "0.3.1"
 log = "0.4.34"
 memmap2 = "0.9.11"
 raw-window-handle = "0.6"
-reqwest = { version = "0.12", default-features = false, features = ["default-tls", "gzip", "json", "socks", "blocking"] }
+reqwest = { version = "0.12", default-features = false, features = ["default-tls", "gzip", "json", "socks"] }
 rubato = "5.1.0"
 rodio = { version = "0.23.0", default-features = false, features = ["playback", "symphonia-aac", "symphonia-isomp4", "symphonia-mp3"] }
 rquickjs = "0.14.0"
@@ -92,17 +92,10 @@ realfft = "3.5"
 crc32fast = "1.5.2"
 uuid = { version = "1.27", features = ["v4"] }
 
-# NaviMusic: the ESP32 over Bluetooth (src/nav).
-btleplug = "0.13.6"
-parking_lot = "0.12"
-regex = "1"
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-dirs = "6"
-
 [target.'cfg(windows)'.dependencies]
 # Windows Credential Manager, for the Google and Spotify sign-ins.
 keyring = { version = "3.6.3", features = ["windows-native"] }
-windows = { version = "0.62.2", features = ["Data_Xml_Dom", "Foundation", "Media", "Media_Control", "Storage_Streams", "Win32_Media_Audio_Endpoints", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_SystemInformation", "Win32_System_WinRT", "UI_Notifications", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Diagnostics_Debug", "Win32_System_IO", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62.2", features = ["Data_Xml_Dom", "Foundation", "UI_Notifications", "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_Security", "Win32_Security_Cryptography", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Diagnostics_Debug", "Win32_System_IO", "Win32_System_Kernel", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Pipes", "Win32_System_Power", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # The Secret Service (GNOME Keyring, KWallet) for the sign-ins.
@@ -180,3 +173,18 @@ winresource = "0.1.31"
 epaint = { path = "vendor/epaint" }
 souvlaki = { path = "vendor/souvlaki" }
 winit = { path = "vendor/winit" }
+
+# ---------------------------------------------------------------- NaviMusic
+# Kept apart at the end so ytm-rs's own lines above merge in untouched (sync-ytm-rs.yml).
+# The ESP32 over Bluetooth (src/nav). Cargo merges these features into ytm-rs's reqwest and windows.
+[target.'cfg(all())'.dependencies]
+btleplug = "0.13.6"
+parking_lot = "0.12"
+regex = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+dirs = "6"
+
+# More features of ytm-rs's windows crate (a target table of its own, so cargo adds them up).
+[target.'cfg(target_os = "windows")'.dependencies.windows]
+version = "0.62.2"
+features = ["Foundation", "Media", "Media_Control", "Storage_Streams", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_System_SystemInformation", "Win32_System_WinRT", "Win32_System_Power", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_System_Com"]

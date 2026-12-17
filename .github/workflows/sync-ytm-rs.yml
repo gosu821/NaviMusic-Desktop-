@@ -42,6 +42,7 @@ jobs:
           TAG=${{ steps.up.outputs.tag }}
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config merge.conflictstyle diff3
           if ! git merge --no-ff --no-commit "$TAG^{commit}"; then
             # Files NaviMusic removed or keeps its own copy of: keep NaviMusic's.
             for f in $(git diff --name-only --diff-filter=U); do
@@ -50,20 +51,20 @@ jobs:
                   if git cat-file -e "HEAD:$f" 2>/dev/null; then git checkout --ours -- "$f"; git add -- "$f"; else git rm -q -f -- "$f"; fi ;;
               esac
             done
-            # Cargo.toml: when only the version line clashes, NaviMusic's stays.
-            if git diff --name-only --diff-filter=U | grep -qx Cargo.toml; then
-              python3 .github/scripts/resolve_version.py Cargo.toml && git add Cargo.toml
-            fi
             # Cargo.lock: ytm-rs's, then cargo adds NaviMusic's dependencies back below.
             if git diff --name-only --diff-filter=U | grep -qx Cargo.lock; then
               git checkout --theirs -- Cargo.lock && git add Cargo.lock
             fi
+            # Both sides only added lines, or only the version line differs: settled (resolve_merge.py).
+            for f in $(git diff --name-only --diff-filter=U); do
+              if python3 .github/scripts/resolve_merge.py "$f"; then git add -- "$f"; fi
+            done
             if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
               echo "::error::Xung dot can sua tay:"; git diff --name-only --diff-filter=U; exit 1
             fi
           fi
           # Added by ytm-rs under .github: not used here.
-          git diff --cached --name-only --diff-filter=A -- .github | grep -v '^.github/workflows/\(build\|readme\|sync-ytm-rs\).yml$' | grep -v '^.github/scripts/\(update_readme\|resolve_version\).py$' | xargs -r git rm -q -f -- || true
+          git diff --cached --name-only --diff-filter=A -- .github | grep -v '^.github/workflows/\(build\|readme\|sync-ytm-rs\).yml$' | grep -v '^.github/scripts/\(update_readme\|resolve_merge\).py$' | xargs -r git rm -q -f -- || true
           # ytm-rs's own workflows never run here.
           for f in pages pr-labels release tests; do git rm -q --ignore-unmatch -- ".github/workflows/$f.yml"; done
           # NaviMusic version: next patch (ytm-rs's version line stays NaviMusic's).

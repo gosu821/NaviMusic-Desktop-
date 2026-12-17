@@ -31,34 +31,23 @@ pub struct UpdState {
 
 pub static STATE: LazyLock<Mutex<UpdState>> = LazyLock::new(|| Mutex::new(UpdState::default()));
 
-fn http() -> reqwest::blocking::Client {
-    reqwest::blocking::Client::builder()
-        .user_agent("NaviMusicDesktop")
-        .timeout(Duration::from_secs(300))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .expect("http")
-}
-
-fn rq(c: &reqwest::blocking::Client, url: &str, tok: Option<&str>, accept: &str) -> reqwest::blocking::RequestBuilder {
-    let mut r = c.get(url).header("Accept", accept).header("X-GitHub-Api-Version", "2022-11-28");
+fn rq(url: &str, tok: Option<&str>, accept: &str, progress: &dyn Fn(u64, u64)) -> Result<super::http::Resp, String> {
+    let mut h = vec![("Accept", accept.to_string()), ("X-GitHub-Api-Version", "2022-11-28".to_string())];
     if let Some(t) = tok.filter(|t| !t.is_empty()) {
-        r = r.bearer_auth(t);
+        h.push(("Authorization", format!("Bearer {t}")));
     }
-    r
+    super::http::get(url, &h, Duration::from_secs(300), false, progress)
 }
 
-fn latest(c: &reqwest::blocking::Client, tok: &str, repo: &str, asset: &str) -> Result<Option<Rel>, String> {
-    let r = rq(c, &format!("https://api.github.com/repos/{OWNER}/{repo}/releases/latest"), Some(tok), "application/vnd.github+json")
-        .send()
-        .map_err(|e| e.to_string())?;
-    match r.status().as_u16() {
+fn latest(tok: &str, repo: &str, asset: &str) -> Result<Option<Rel>, String> {
+    let r = rq(&format!("https://api.github.com/repos/{OWNER}/{repo}/releases/latest"), Some(tok), "application/vnd.github+json", &|_, _| {})?;
+    match r.status {
         404 => return Ok(None),
         401 => return Err("token sai hoặc hết hạn".into()),
         s if !(200..300).contains(&s) => return Err(format!("GitHub HTTP {s}")),
         _ => {}
     }
-    let j: Value = r.json().map_err(|e| e.to_string())?;
+    let j: Value = serde_json::from_slice(&r.body).map_err(|e| e.to_string())?;
     let mut rel = Rel {
         tag: j["tag_name"].as_str().unwrap_or("").to_string(),
         notes: j["body"].as_str().unwrap_or("").trim().to_string(),
@@ -79,10 +68,9 @@ pub fn check(token: &str) -> bool {
         STATE.lock().last_error = "Chưa nhập token GitHub".into();
         return false;
     }
-    let c = http();
-    match latest(&c, tok, APP_REPO, APP_ASSET) {
+    match latest(tok, APP_REPO, APP_ASSET) {
         Ok(app) => {
-            let fw = latest(&c, tok, FW_REPO, FW_ASSET).unwrap_or_else(|e| {
+            let fw = latest(tok, FW_REPO, FW_ASSET).unwrap_or_else(|e| {
                 crate::nav::log::add("CẬP NHẬT", &format!("Firmware: {e}"));
                 None
             });
@@ -111,34 +99,24 @@ pub fn fw_new(esp_fw: &str) -> bool {
 
 /// Download an asset through the API (octet-stream), following the redirect without the token.
 pub fn download(token: &str, api_url: &str, progress: impl Fn(u32)) -> Result<Vec<u8>, String> {
-    use std::io::Read;
-    let c = http();
-    let mut r = rq(&c, api_url, Some(token.trim()), "application/octet-stream").send().map_err(|e| e.to_string())?;
-    if r.status().is_redirection() {
-        let loc = r.headers().get("location").and_then(|v| v.to_str().ok()).ok_or("không có link tải")?.to_string();
-        r = rq(&c, &loc, None, "application/octet-stream").send().map_err(|e| e.to_string())?;
-    }
-    if !r.status().is_success() {
-        return Err(format!("tải lỗi HTTP {}", r.status().as_u16()));
-    }
-    let total = r.content_length().unwrap_or(0);
-    let mut out = Vec::new();
-    let mut buf = vec![0u8; 1 << 16];
-    let mut last = 101;
-    loop {
-        let n = r.read(&mut buf).map_err(|e| e.to_string())?;
-        if n == 0 {
-            break;
-        }
-        out.extend_from_slice(&buf[..n]);
-        if let Some(p) = (out.len() as u64 * 100).checked_div(total).map(|x| x as u32)
-            && p != last
+    let last = std::cell::Cell::new(101u32);
+    let report = |got: u64, total: u64| {
+        if let Some(p) = (got * 100).checked_div(total).map(|x| x as u32)
+            && p != last.get()
         {
-            last = p;
+            last.set(p);
             progress(p);
         }
+    };
+    let mut r = rq(api_url, Some(token.trim()), "application/octet-stream", &|_, _| {})?;
+    if (300..400).contains(&r.status) {
+        let loc = r.location.clone().ok_or("không có link tải")?;
+        r = rq(&loc, None, "application/octet-stream", &report)?;
     }
-    Ok(out)
+    if !r.ok() {
+        return Err(format!("tải lỗi HTTP {}", r.status));
+    }
+    Ok(r.body)
 }
 
 pub fn md5_hex(b: &[u8]) -> String {

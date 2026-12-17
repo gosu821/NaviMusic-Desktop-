@@ -153,7 +153,6 @@ fn main() -> eframe::Result {
     update::clean_portable();
     stream::init_dev_hooks();
     proxy::init(&data_dir());
-    nav::import_sign_in(&data_dir());
     rtss::init(&data_dir());
     // Installed themes, before the saved one is looked up by its id.
     preset::load_installed(&preset::themes_dir(&data_dir()));

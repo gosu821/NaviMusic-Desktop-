@@ -1,0 +1,39 @@
+"""Settle the merge conflicts that have one safe answer, in files merged with diff3 markers:
+- both sides only added lines where there were none: keep both (NaviMusic's, then ytm-rs's);
+- only the package version line differs: keep NaviMusic's.
+Exits 1 and leaves the file as it was if any other conflict remains."""
+import re
+import sys
+
+pat = re.compile(r"<<<<<<< [^\n]*\n(.*?)\|\|\|\|\|\|\| [^\n]*\n(.*?)=======\n(.*?)>>>>>>> [^\n]*\n", re.S)
+
+
+def lines(s):
+    return [l for l in s.splitlines() if l.strip()]
+
+
+def settle(path):
+    text = open(path, encoding="utf-8").read()
+    ok = True
+
+    def pick(m):
+        nonlocal ok
+        ours, base, theirs = m.group(1), m.group(2), m.group(3)
+        if not lines(base):
+            return ours + theirs
+        if all(re.fullmatch(r'version = "[^"]*"', l.strip()) for l in lines(ours) + lines(base) + lines(theirs)):
+            return ours
+        ok = False
+        return m.group(0)
+
+    out = pat.sub(pick, text)
+    if ok and "<<<<<<< " not in out:
+        open(path, "w", encoding="utf-8").write(out)
+        return True
+    return False
+
+
+bad = [p for p in sys.argv[1:] if not settle(p)]
+if bad:
+    print("\n".join(bad))
+    sys.exit(1)

@@ -8,6 +8,7 @@
 pub mod desk;
 pub mod esp;
 pub mod geo;
+pub mod http;
 pub mod img;
 pub mod log;
 pub mod lrc;
@@ -188,12 +189,8 @@ pub fn install_app_update(n: &'static Nav) {
 
 /// A picture's bytes (cover art for the ESP32).
 pub fn get_bytes(url: &str) -> Option<Vec<u8>> {
-    let c = reqwest::blocking::Client::builder().timeout(std::time::Duration::from_secs(15)).build().ok()?;
-    let r = c.get(url).send().ok()?;
-    if !r.status().is_success() {
-        return None;
-    }
-    r.bytes().ok().map(|b| b.to_vec())
+    let r = http::get(url, &[], std::time::Duration::from_secs(15), true, &|_, _| {}).ok()?;
+    r.ok().then_some(r.body)
 }
 
 /// First start after NaviMusic Desktop 2.x: its Google sign-in (%APPDATA%\NaviMusicDesktop\account.json,
@@ -223,4 +220,5 @@ pub fn own_profile() {
     let _ = std::fs::create_dir_all(&dir);
     // SAFETY: called before any other thread starts.
     unsafe { std::env::set_var("YTM_DATA_DIR", &dir) };
+    import_sign_in(&dir);
 }

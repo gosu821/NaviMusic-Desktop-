@@ -11,22 +11,15 @@ use std::time::{Duration, Instant};
 
 const UA: &str = "NaviMusicDesktop (ESP32 lyrics; Windows)";
 
-static HTTP: LazyLock<reqwest::blocking::Client> =
-    LazyLock::new(|| reqwest::blocking::Client::builder().timeout(Duration::from_secs(10)).user_agent(UA).build().expect("http"));
 
 type Found = (Option<Vec<LrcLine>>, String);
 static CACHE: LazyLock<Mutex<HashMap<String, Found>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn get(url: &str, hdr: &[(&str, &str)]) -> Option<String> {
-    let mut rq = HTTP.get(url);
-    for (k, v) in hdr {
-        rq = rq.header(*k, *v);
-    }
-    let r = rq.send().ok()?;
-    if !r.status().is_success() {
-        return None;
-    }
-    r.text().ok()
+    let mut h: Vec<(&str, String)> = vec![("User-Agent", UA.to_string())];
+    h.extend(hdr.iter().map(|(k, v)| (*k, v.to_string())));
+    let r = super::http::get(url, &h, Duration::from_secs(10), true, &|_, _| {}).ok()?;
+    r.ok().then(|| r.text())
 }
 
 fn e(s: &str) -> String {

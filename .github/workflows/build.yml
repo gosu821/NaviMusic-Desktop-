@@ -2,48 +2,44 @@ name: Build NaviMusicDesktop.exe
 on:
   workflow_dispatch:
   push:
-    branches: [main, rust-v2]
-    paths-ignore: ['README.md', 'CLAUDE.md', 'docs/**', 'probe/**']
+    branches: [main]
+    paths-ignore: ['README.md', 'CLAUDE.md', 'docs/**']
 permissions:
   contents: write
 jobs:
   linux:
-    name: Tests (Linux, live YouTube Music, window)
+    name: Tests (Linux)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev libxkbcommon-dev libxkbcommon-x11-0 xvfb mesa-vulkan-drivers libegl1 libgl1-mesa-dri
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libasound2-dev libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev libdbus-1-dev
       - uses: Swatinem/rust-cache@v2
-      - name: Unit tests (parsers on saved pages, BLE packets, queue, stream, decoder)
-        run: cargo test --lib
-      - name: Online tests (live YouTube Music)
-        run: cargo test --lib -- --ignored --nocapture live_pages
-      - name: Self test under Xvfb (open the window, draw every page)
-        run: |
-          cargo build
-          xvfb-run -a -s "-screen 0 1400x900x24" ./target/debug/NaviMusicDesktop --selftest
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --locked
   windows:
     name: Build and release (Windows)
     runs-on: windows-latest
     needs: linux
+    env:
+      # Faster than ytm-rs's release profile (fat LTO, one codegen unit); same code.
+      CARGO_PROFILE_RELEASE_LTO: thin
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     steps:
       - uses: actions/checkout@v4
       - uses: Swatinem/rust-cache@v2
-      - name: Clippy
-        run: cargo clippy --release --all-targets -- -D warnings
-      - name: Tests
-        run: cargo test --release --lib
       - name: Build exe
-        run: cargo build --release
-      - name: Self test (open the window, draw every page, exit)
+        run: cargo build --release --locked
+      - name: Rename
         shell: bash
-        run: ./target/release/NaviMusicDesktop.exe --selftest
-      - name: Tools test (download yt-dlp and deno, run them)
-        run: cargo test --release --lib -- --ignored --nocapture live_tools
+        run: cp target/release/ytm-rs.exe NaviMusicDesktop.exe
       - uses: actions/upload-artifact@v4
         with:
           name: NaviMusicDesktop-exe
-          path: target/release/NaviMusicDesktop.exe
+          path: NaviMusicDesktop.exe
       # Each push to main: release the version in Cargo.toml (the app updates itself from it)
       - name: GitHub Release
         if: github.ref == 'refs/heads/main'
@@ -54,7 +50,6 @@ jobs:
           VER=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           [ -n "$VER" ] || { echo "Khong doc duoc version"; exit 1; }
           TAG="v$VER"
-          cp target/release/NaviMusicDesktop.exe NaviMusicDesktop.exe
           git log -1 --format=%B > notes.txt
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" NaviMusicDesktop.exe --clobber

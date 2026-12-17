@@ -28,8 +28,8 @@ pub fn pal(dark: bool) -> Pal {
         Pal {
             dark,
             ink: Color32::from_rgb(0, 0, 0),
-            bg: Color32::from_black_alpha(120),
-            side: Color32::from_black_alpha(165),
+            bg: Color32::from_black_alpha(95),
+            side: Color32::from_black_alpha(120),
             card: Color32::from_white_alpha(12),
             card2: Color32::from_white_alpha(26),
             text: Color32::from_rgb(0xF2, 0xF2, 0xF2),
@@ -42,8 +42,8 @@ pub fn pal(dark: bool) -> Pal {
         Pal {
             dark,
             ink: Color32::from_rgb(0xF1, 0xF1, 0xF1),
-            bg: Color32::from_rgba_unmultiplied(0xF4, 0xF4, 0xF4, 150),
-            side: Color32::from_rgba_unmultiplied(0xEC, 0xEC, 0xEC, 190),
+            bg: Color32::from_rgba_unmultiplied(0xF4, 0xF4, 0xF4, 120),
+            side: Color32::from_rgba_unmultiplied(0xEC, 0xEC, 0xEC, 150),
             card: Color32::from_rgba_unmultiplied(0xFF, 0xFF, 0xFF, 140),
             card2: Color32::from_black_alpha(18),
             text: Color32::from_rgb(0x10, 0x10, 0x10),

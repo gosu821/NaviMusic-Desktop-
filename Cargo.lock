@@ -2733,7 +2733,7 @@ dependencies = [
 
 [[package]]
 name = "navimusic-desktop"
-version = "2.1.4"
+version = "2.2.0"
 dependencies = [
  "btleplug",
  "chrono",

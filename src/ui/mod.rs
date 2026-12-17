@@ -419,7 +419,7 @@ impl App {
         ui.add_space(14.0);
         ui.horizontal(|ui| {
             ui.add_space(6.0);
-            widgets::dots(ui, "NAVIMUSIC", 2.2, p.text, false);
+            widgets::dots(ui, "NAVIMUSIC", 2.0, p.text, false);
             let (r, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
             ui.painter().circle_filled(r.center(), 3.0, p.accent);
         });
@@ -461,15 +461,15 @@ impl App {
         if self.sugg_open {
             self.suggest_popup(ui, &v, r.rect, acts);
         }
-                ui.add_space(10.0);
+        ui.add_space(12.0);
         let route = self.route();
         let signed = self.acct.lock().is_some();
         let nav = [
             (theme::HOME, "Trang chủ", Route::Home),
             (theme::EXPLORE, "Khám phá", Route::Explore),
             (theme::CHART, "Bảng xếp hạng", Route::Charts),
-            (theme::MOOD, "Tâm trạng, thể loại", Route::Moods),
-            (theme::NEW, "Bản phát hành mới", Route::New),
+            (theme::MOOD, "Thể loại", Route::Moods),
+            (theme::NEW, "Mới ra mắt", Route::New),
         ];
         for (i, t, r) in nav {
             if nav_item(ui, &v, &i, t, route == r).clicked() {
@@ -477,50 +477,33 @@ impl App {
             }
         }
         if signed {
-            ui.add_space(6.0);
-            ui.label(egui::RichText::new("THƯ VIỆN").size(11.0).color(p.sub));
-            for (i, t, id) in [(theme::HEART, "Bài hát đã thích", "VLLM"), (theme::LIBRARY, "Danh sách phát", "FEmusic_liked_playlists"), (theme::HISTORY, "Đã nghe gần đây", "FEmusic_history")] {
+            ui.add_space(10.0);
+            for (i, t, id) in [(theme::HEART, "Đã thích", "VLLM"), (theme::LIBRARY, "Danh sách phát", "FEmusic_liked_playlists"), (theme::HISTORY, "Gần đây", "FEmusic_history")] {
                 let r = Route::Browse { id: id.into(), params: None };
                 if nav_item(ui, &v, &i, t, route == r).clicked() {
                     acts.push(Action::Go(r));
                 }
             }
         }
-        ui.add_space(6.0);
-        ui.separator();
-        ui.add_space(6.0);
-        for (i, t, r) in [(theme::NOW, "Đang phát", Route::Now), (theme::DEVICE, "ESP32 và màn chờ", Route::Esp), (theme::SETTINGS, "Cài đặt", Route::Settings), (theme::LOG, "Nhật ký", Route::Log)] {
-            if nav_item(ui, &v, &i, t, route == r).clicked() {
-                acts.push(Action::Go(r));
-            }
-        }
-        // bottom: ESP32 status and clock
+        // bottom: account, then one row of small buttons (the ESP32 button carries the connection dot)
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
             ui.add_space(12.0);
             let con = self.desk.link.is_connected();
-            let dv = self.desk.view.lock().clone();
-            let st = if con {
-                let fw = dv.esp_ver(&self.desk.link);
-                format!("ESP32 · desktop mode{}", if fw.is_empty() { String::new() } else { format!(" · v{fw}") })
-            } else {
-                self.desk.link.status()
-            };
-            let r = ui.horizontal(|ui| {
-                ui.add_space(6.0);
-                let (rr, _) = ui.allocate_exact_size(egui::vec2(10.0, 10.0), egui::Sense::hover());
-                ui.painter().circle_filled(rr.center(), 4.0, if con { p.ok } else { p.accent });
-                ui.add(egui::Label::new(egui::RichText::new(st).size(12.0).color(p.sub)).truncate());
-            });
-            if r.response.interact(egui::Sense::click()).clicked() {
-                acts.push(Action::Go(Route::Esp));
-            }
-            ui.add_space(2.0);
-            self.account_chip(ui, &v, acts);
-            ui.add_space(4.0);
             ui.horizontal(|ui| {
-                ui.add_space(6.0);
-                widgets::dots(ui, &chrono::Local::now().format("%H:%M").to_string(), 3.0, p.text, true);
+                for (i, tip, r) in [(theme::NOW, "Đang phát", Route::Now), (theme::DEVICE, "ESP32 và màn chờ", Route::Esp), (theme::SETTINGS, "Cài đặt", Route::Settings), (theme::LOG, "Nhật ký", Route::Log)] {
+                    let tip = if r == Route::Esp { format!("{tip}: {}", if con { "đã kết nối".to_string() } else { self.desk.link.status() }) } else { tip.to_string() };
+                    let resp = widgets::icon_btn(ui, &v, &i, 30.0, route == r, &tip);
+                    if r == Route::Esp {
+                        let c = resp.rect.right_top() + egui::vec2(-5.0, 6.0);
+                        ui.painter().circle_filled(c, 3.5, if con { p.ok } else { p.accent });
+                    }
+                    if resp.clicked() {
+                        acts.push(Action::Go(r));
+                    }
+                }
             });
+            ui.add_space(4.0);
+            self.account_chip(ui, &v, acts);
         });
     }
 }
@@ -645,9 +628,9 @@ impl App {
 
 fn nav_item(ui: &mut Ui, v: &View, i: &theme::Ic, t: &str, on: bool) -> egui::Response {
     let p = v.pal;
-    let (rect, r) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 36.0), egui::Sense::click());
+    let (rect, r) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 34.0), egui::Sense::click());
     if on || r.hovered() {
-        ui.painter().rect_filled(rect, 8, if on { p.card2 } else { p.card });
+        ui.painter().rect_filled(rect, 10, if on { p.card2 } else { p.card });
     }
     let col = if on { p.text } else { p.text.gamma_multiply(0.8) };
     ui.painter().text(egui::pos2(rect.left() + 20.0, rect.center().y), egui::Align2::CENTER_CENTER, widgets::ic(v, i), widgets::icon_font(15.0), if on { p.accent } else { col });
@@ -723,23 +706,32 @@ impl eframe::App for App {
             }
         }
         self.like_watch();
+        // glass cards floating over the blurred cover, with a gap around every one
+        let card = |m: egui::Margin, inner: egui::Margin| {
+            egui::Frame::new().fill(p.side).corner_radius(18).stroke(egui::Stroke::new(1.0, p.line)).outer_margin(m).inner_margin(inner)
+        };
+        let m = |l: i8, r: i8, t: i8, b: i8| egui::Margin { left: l, right: r, top: t, bottom: b };
+        let right_open = self.right.is_some();
         egui::Panel::bottom("player")
-            .exact_size(88.0)
-            .frame(egui::Frame::new().fill(p.side).inner_margin(egui::Margin::symmetric(16, 10)))
+            .exact_size(100.0)
+            .show_separator_line(false)
+            .frame(card(m(10, 10, 0, 10), egui::Margin::symmetric(18, 10)))
             .show(ui, |ui| self.player_bar(ui, &mut acts));
         egui::Panel::left("side")
-            .exact_size(232.0)
-            .frame(egui::Frame::new().fill(p.side).inner_margin(egui::Margin::symmetric(12, 0)))
+            .exact_size(212.0)
+            .show_separator_line(false)
+            .frame(card(m(10, 5, 10, 8), egui::Margin::symmetric(12, 0)))
             .show(ui, |ui| self.sidebar(ui, &mut acts));
         if let Some(tab) = self.right {
             egui::Panel::right("right")
-                .default_size(340.0)
-                .size_range(280.0..=520.0)
+                .default_size(350.0)
+                .show_separator_line(false)
+                .size_range(290.0..=530.0)
                 .resizable(true)
-                .frame(egui::Frame::new().fill(p.side).inner_margin(egui::Margin::symmetric(12, 12)))
+                .frame(card(m(5, 10, 10, 8), egui::Margin::symmetric(12, 12)))
                 .show(ui, |ui| panels::right(self, ui, tab, &mut acts));
         }
-        egui::CentralPanel::no_frame().frame(egui::Frame::new().fill(p.bg).inner_margin(egui::Margin { left: 24, right: 16, top: 12, bottom: 0 })).show(ui, |ui| {
+        egui::CentralPanel::no_frame().frame(card(m(5, if right_open { 5 } else { 10 }, 10, 8), egui::Margin { left: 22, right: 14, top: 12, bottom: 0 }).fill(p.bg)).show(ui, |ui| {
             self.top_bar(ui);
             let r = self.route();
             match r {
@@ -780,23 +772,6 @@ impl App {
                 let r = self.route();
                 self.reload(&r);
             }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let dark = self.dark;
-                let i = if dark { theme::SUN } else { theme::MOON };
-                if widgets::icon_btn(ui, &v, &i, 30.0, false, "Đổi sáng / tối").clicked() {
-                    let ctx = ui.ctx().clone();
-                    let t = if dark { "light" } else { "dark" };
-                    self.set_theme(&ctx, t);
-                }
-                let d = self.desk.view.lock().clone();
-                let stats = format!(
-                    "CPU {}%  RAM {}%  {}",
-                    if d.cpu >= 0 { d.cpu.to_string() } else { "--".into() },
-                    if d.ram >= 0 { d.ram.to_string() } else { "--".into() },
-                    if d.bat >= 0 { format!("PIN {}%{}", d.bat, if d.chg { "+" } else { "" }) } else { "AC".into() }
-                );
-                ui.label(egui::RichText::new(stats).size(12.0).color(v.pal.sub));
-            });
         });
         ui.add_space(4.0);
     }

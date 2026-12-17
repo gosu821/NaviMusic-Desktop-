@@ -31,7 +31,7 @@ pub fn big_btn(ui: &mut Ui, v: &View, i: &Ic, size: f32, tip: &str) -> Response 
     let p = &v.pal;
     let fill = if r.hovered() { p.accent } else { p.text };
     ui.painter().circle_filled(rect.center(), size / 2.0, fill);
-    let fg = if r.hovered() { Color32::WHITE } else { p.bg };
+    let fg = if r.hovered() { Color32::WHITE } else { p.ink };
     ui.painter().text(rect.center(), Align2::CENTER_CENTER, ic(v, i), icon_font(size * 0.42), fg);
     r.on_hover_text(tip)
 }
@@ -45,7 +45,7 @@ pub fn pill(ui: &mut Ui, v: &View, icon: Option<&Ic>, text: &str, filled: bool) 
     let size = vec2(galley.size().x + iw + 28.0, 34.0);
     let (rect, r) = ui.allocate_exact_size(size, Sense::click());
     let (bg, fg) = if filled {
-        (if r.hovered() { p.accent } else { p.text }, if r.hovered() { Color32::WHITE } else { p.bg })
+        (if r.hovered() { p.accent } else { p.text }, if r.hovered() { Color32::WHITE } else { p.ink })
     } else {
         (if r.hovered() { p.line } else { p.card2 }, p.text)
     };
@@ -101,7 +101,50 @@ pub fn thumb(ui: &mut Ui, v: &View, url: &str, size: Vec2, radius: u8) -> Respon
 pub fn paint_thumb(ui: &mut Ui, v: &View, url: &str, rect: Rect, radius: u8) {
     ui.painter().rect_filled(rect, CornerRadius::same(radius), v.pal.card2);
     if let Some(img) = v.img.get(url) {
-        img.corner_radius(CornerRadius::same(radius)).paint_at(ui, rect);
+        let uv = img.load_for_size(ui.ctx(), rect.size()).ok().and_then(|t| t.size()).map(|s| cover_uv(s, rect.size(), url.contains("ytimg.com/vi"))).unwrap_or(Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)));
+        img.uv(uv).corner_radius(CornerRadius::same(radius)).paint_at(ui, rect);
+    }
+}
+
+/// Part of a picture of `src` size that fills `dst` without stretching (centre crop). YouTube video
+/// thumbnails are 4:3 with black bars around 16:9 content: the bars are cut first.
+pub fn cover_uv(src: Vec2, dst: Vec2, video: bool) -> Rect {
+    let (mut x0, mut y0, mut x1, mut y1) = (0.0f32, 0.0f32, 1.0f32, 1.0f32);
+    if src.x <= 0.0 || src.y <= 0.0 || dst.x <= 0.0 || dst.y <= 0.0 {
+        return Rect::from_min_max(pos2(x0, y0), pos2(x1, y1));
+    }
+    if video && (src.x / src.y - 4.0 / 3.0).abs() < 0.02 {
+        (y0, y1) = (0.125, 0.875);
+    }
+    let ar_src = src.x * (x1 - x0) / (src.y * (y1 - y0));
+    let ar_dst = dst.x / dst.y;
+    if ar_src > ar_dst {
+        let w = (x1 - x0) * ar_dst / ar_src;
+        let c = (x0 + x1) / 2.0;
+        (x0, x1) = (c - w / 2.0, c + w / 2.0);
+    } else {
+        let h = (y1 - y0) * ar_src / ar_dst;
+        let c = (y0 + y1) / 2.0;
+        (y0, y1) = (c - h / 2.0, c + h / 2.0);
+    }
+    Rect::from_min_max(pos2(x0, y0), pos2(x1, y1))
+}
+
+/// "?" button: hover shows `text`, click keeps it open below (see `help_text`).
+pub fn help(ui: &mut Ui, v: &View, open: &mut Option<&'static str>, key: &'static str, text: &str) {
+    let on = *open == Some(key);
+    let (rect, r) = ui.allocate_exact_size(vec2(18.0, 18.0), Sense::click());
+    let col = if on || r.hovered() { v.pal.accent } else { v.pal.sub };
+    ui.painter().circle_stroke(rect.center(), 8.0, egui::Stroke::new(1.2, col));
+    ui.painter().text(rect.center(), Align2::CENTER_CENTER, "?", theme::semi(11.0), col);
+    if r.on_hover_text(text).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+        *open = if on { None } else { Some(key) };
+    }
+}
+
+pub fn help_text(ui: &mut Ui, v: &View, open: &Option<&'static str>, key: &'static str, text: &str) {
+    if *open == Some(key) {
+        ui.label(egui::RichText::new(text).size(12.0).color(v.pal.sub));
     }
 }
 
@@ -294,4 +337,25 @@ pub fn section_title(ui: &mut Ui, v: &View, strap: &str, title: &str) -> Respons
 
 pub fn pal_text(p: &Pal) -> Color32 {
     p.text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cover_crop() {
+        let full = cover_uv(vec2(100.0, 100.0), vec2(50.0, 50.0), false);
+        assert_eq!((full.min, full.max), (pos2(0.0, 0.0), pos2(1.0, 1.0)));
+        // 16:9 into a square: keep the middle 9/16 of the width
+        let r = cover_uv(vec2(1600.0, 900.0), vec2(64.0, 64.0), false);
+        assert!((r.width() - 0.5625).abs() < 1e-4 && (r.center().x - 0.5).abs() < 1e-4 && r.height() == 1.0);
+        // 4:3 video thumb: bars cut, then square from the 16:9 part
+        let r = cover_uv(vec2(480.0, 360.0), vec2(64.0, 64.0), true);
+        assert!((r.min.y - 0.125).abs() < 1e-4 && (r.max.y - 0.875).abs() < 1e-4);
+        assert!((r.width() * 480.0 - r.height() * 360.0).abs() < 0.5);
+        // tall picture into a wide box
+        let r = cover_uv(vec2(100.0, 200.0), vec2(200.0, 100.0), false);
+        assert!(r.width() == 1.0 && (r.height() - 0.25).abs() < 1e-4);
+    }
 }

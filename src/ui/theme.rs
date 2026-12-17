@@ -1,4 +1,5 @@
-//! Colours (Nothing style: black, white, one red), fonts (Segoe UI + Segoe icons on Windows), icons.
+//! Colours (Nothing style: black, white, one red, glass panels over the blurred cover), fonts (Segoe UI +
+//! Segoe icons on Windows), icons.
 
 use egui::{Color32, FontData, FontDefinitions, FontFamily, FontId};
 use std::sync::Arc;
@@ -6,6 +7,9 @@ use std::sync::Arc;
 #[derive(Clone, Copy)]
 pub struct Pal {
     pub dark: bool,
+    /// Opaque window colour (under the blurred cover, text on white buttons).
+    pub ink: Color32,
+    /// Panels and cards below are see-through (glass).
     pub bg: Color32,
     pub side: Color32,
     pub card: Color32,
@@ -23,36 +27,41 @@ pub fn pal(dark: bool) -> Pal {
     if dark {
         Pal {
             dark,
-            bg: Color32::from_rgb(0, 0, 0),
-            side: Color32::from_rgb(0x0B, 0x0B, 0x0B),
-            card: Color32::from_rgb(0x14, 0x14, 0x14),
-            card2: Color32::from_rgb(0x22, 0x22, 0x22),
+            ink: Color32::from_rgb(0, 0, 0),
+            bg: Color32::from_black_alpha(120),
+            side: Color32::from_black_alpha(165),
+            card: Color32::from_white_alpha(12),
+            card2: Color32::from_white_alpha(26),
             text: Color32::from_rgb(0xF2, 0xF2, 0xF2),
             sub: Color32::from_rgb(0x8C, 0x8C, 0x8C),
             accent: ACCENT,
             ok: Color32::from_rgb(0x3D, 0xDC, 0x84),
-            line: Color32::from_rgb(0x26, 0x26, 0x26),
+            line: Color32::from_white_alpha(28),
         }
     } else {
         Pal {
             dark,
-            bg: Color32::from_rgb(0xF1, 0xF1, 0xF1),
-            side: Color32::from_rgb(0xE8, 0xE8, 0xE8),
-            card: Color32::from_rgb(0xFF, 0xFF, 0xFF),
-            card2: Color32::from_rgb(0xE2, 0xE2, 0xE2),
+            ink: Color32::from_rgb(0xF1, 0xF1, 0xF1),
+            bg: Color32::from_rgba_unmultiplied(0xF4, 0xF4, 0xF4, 150),
+            side: Color32::from_rgba_unmultiplied(0xEC, 0xEC, 0xEC, 190),
+            card: Color32::from_rgba_unmultiplied(0xFF, 0xFF, 0xFF, 140),
+            card2: Color32::from_black_alpha(18),
             text: Color32::from_rgb(0x10, 0x10, 0x10),
             sub: Color32::from_rgb(0x6E, 0x6E, 0x6E),
             accent: ACCENT,
             ok: Color32::from_rgb(0x1E, 0x9E, 0x58),
-            line: Color32::from_rgb(0xD6, 0xD6, 0xD6),
+            line: Color32::from_black_alpha(30),
         }
     }
 }
 
 pub fn apply(ctx: &egui::Context, p: &Pal) {
     let mut v = if p.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
+    // menus, tooltips and popups stay opaque so they read well over the glass
+    let solid = if p.dark { Color32::from_rgb(0x1A, 0x1A, 0x1A) } else { Color32::WHITE };
     v.panel_fill = p.bg;
-    v.window_fill = p.card;
+    v.window_fill = solid;
+    v.window_stroke = egui::Stroke::new(1.0, if p.dark { Color32::from_white_alpha(30) } else { Color32::from_black_alpha(30) });
     v.extreme_bg_color = p.card2;
     v.faint_bg_color = p.card;
     v.override_text_color = Some(p.text);
@@ -168,3 +177,8 @@ pub const REFRESH: Ic = Ic('\u{E72C}', "⟳");
 pub const BT: Ic = Ic('\u{E702}', "ᛒ");
 pub const SUN: Ic = Ic('\u{E706}', "☀");
 pub const MOON: Ic = Ic('\u{E708}', "☾");
+pub const HEART: Ic = Ic('\u{EB51}', "♡");
+pub const HEART_ON: Ic = Ic('\u{EB52}', "♥");
+pub const LIBRARY: Ic = Ic('\u{E8F1}', "▤");
+pub const HISTORY: Ic = Ic('\u{E81C}', "↺");
+pub const PERSON: Ic = Ic('\u{E77B}', "☺");

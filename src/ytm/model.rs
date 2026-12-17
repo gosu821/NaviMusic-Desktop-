@@ -130,3 +130,10 @@ pub struct WatchNext {
     pub lyrics_id: Option<String>,
     pub related_id: Option<String>,
 }
+
+/// Search box suggestions: queries to search and quick results to open or play.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Suggest {
+    pub queries: Vec<String>,
+    pub items: Vec<Item>,
+}

@@ -42,6 +42,8 @@ pub struct Tools {
     pending: Mutex<std::collections::HashSet<String>>,
     /// e.g. "firefox", "edge", "chrome": let yt-dlp use that browser's YouTube sign-in when YouTube asks to verify.
     pub cookies_browser: Mutex<String>,
+    /// Netscape cookies of the signed in account (preferred over `cookies_browser`).
+    pub cookie_file: Mutex<Option<PathBuf>>,
 }
 
 pub fn tools_dir() -> PathBuf {
@@ -59,7 +61,7 @@ fn no_window(c: &mut Command) -> &mut Command {
 
 impl Tools {
     pub fn new(dir: PathBuf) -> Self {
-        Tools { dir, status: Mutex::new(String::new()), busy: Mutex::new(()), cache: Mutex::new(HashMap::new()), pending: Mutex::new(Default::default()), cookies_browser: Mutex::new(String::new()) }
+        Tools { dir, status: Mutex::new(String::new()), busy: Mutex::new(()), cache: Mutex::new(HashMap::new()), pending: Mutex::new(Default::default()), cookies_browser: Mutex::new(String::new()), cookie_file: Mutex::new(None) }
     }
 
     pub fn ytdlp(&self) -> PathBuf {
@@ -165,6 +167,11 @@ impl Tools {
         Ok((ok, t1.join().unwrap_or_default(), t2.join().unwrap_or_default()))
     }
 
+    /// Run yt-dlp with `args` (2 minute limit).
+    pub fn run_tool(&self, args: &[String]) -> Result<(bool, String, String), String> {
+        self.run(&self.ytdlp(), args, Duration::from_secs(120))
+    }
+
     pub fn version(&self) -> Option<String> {
         if !self.ytdlp().exists() {
             return None;
@@ -214,7 +221,12 @@ impl Tools {
             args.push(format!("deno:{}", self.deno().display()));
         }
         let cb = self.cookies_browser.lock().clone();
-        if !cb.trim().is_empty() {
+        let cf = self.cookie_file.lock().clone();
+        if let Some(f) = cf.filter(|f| f.exists()) {
+            // signed in to YouTube Music in the app
+            args.push("--cookies".into());
+            args.push(f.display().to_string());
+        } else if !cb.trim().is_empty() {
             args.push("--cookies-from-browser".into());
             args.push(cb.trim().to_string());
         }

@@ -7,10 +7,11 @@ mod panels;
 pub mod theme;
 pub mod widgets;
 
+use crate::account::{self, Account};
 use crate::desk::Desk;
 use crate::player::music::Music;
 use crate::settings::Settings;
-use crate::ytm::model::{Endpoint, Item, Page, Song};
+use crate::ytm::model::{Endpoint, Item, Page, Song, Suggest};
 use egui::{Color32, Ui};
 use parking_lot::Mutex;
 use std::collections::HashMap;
@@ -108,8 +109,17 @@ pub struct App {
     pos: usize,
     pages: HashMap<Route, Arc<Mutex<Slot>>>,
     search: String,
-    suggest: Arc<Mutex<(String, Vec<String>)>>,
+    suggest: Arc<Mutex<(String, Suggest)>>,
     suggest_at: Option<std::time::Instant>,
+    sugg_open: bool,
+    /// Signed in Google account (None = signed out).
+    pub acct: Arc<Mutex<Option<Account>>>,
+    pub acct_msg: Arc<Mutex<String>>,
+    pub acct_busy: Arc<AtomicBool>,
+    /// Pages to reload (after signing in or out).
+    reset: Arc<AtomicBool>,
+    /// (song id, liked by the account; None = asking)
+    liked: Arc<Mutex<(String, Option<bool>)>>,
     right: Option<panels::Tab>,
     pub quit: Arc<AtomicBool>,
     pub visible: Arc<AtomicBool>,
@@ -142,6 +152,12 @@ impl App {
             search,
             suggest: Default::default(),
             suggest_at: None,
+            sugg_open: false,
+            acct: Arc::new(Mutex::new(None)),
+            acct_msg: Default::default(),
+            acct_busy: Default::default(),
+            reset: Default::default(),
+            liked: Default::default(),
             right: Some(panels::Tab::Queue),
             quit: Arc::new(AtomicBool::new(false)),
             visible: Arc::new(AtomicBool::new(true)),
@@ -153,9 +169,85 @@ impl App {
         if app.selftest.is_some() {
             selftest::preload(&mut app);
         } else {
+            if app.music.api.signed_in() {
+                *app.acct.lock() = Account::load();
+                app.refresh_account();
+            }
             app.load(&Route::Home);
         }
+        cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
         app
+    }
+
+    /// Read the name and picture of the account again (also tells when the sign-in expired).
+    fn refresh_account(&self) {
+        let (api, acct, msg) = (self.music.api.clone(), self.acct.clone(), self.acct_msg.clone());
+        std::thread::spawn(move || match api.account_info() {
+            Ok((name, handle, photo)) => {
+                let mut g = acct.lock();
+                if let Some(a) = g.as_mut()
+                    && (a.name != name || a.photo != photo || a.handle != handle)
+                {
+                    (a.name, a.handle, a.photo) = (name, handle, photo);
+                    a.save();
+                }
+            }
+            Err(e) => {
+                crate::log::add("TÀI KHOẢN", &e);
+                *msg.lock() = format!("Đăng nhập có vẻ đã hết hạn: {e}");
+            }
+        });
+    }
+
+    /// Sign in with the app's window (`browser` None) or by copying a browser's YouTube sign-in.
+    pub fn sign_in(&self, browser: Option<String>) {
+        if self.acct_busy.swap(true, Ordering::Relaxed) {
+            return;
+        }
+        let (api, tools, acct, msg, busy, reset) = (self.music.api.clone(), self.music.tools.clone(), self.acct.clone(), self.acct_msg.clone(), self.acct_busy.clone(), self.reset.clone());
+        *msg.lock() = match &browser {
+            Some(b) => format!("Đang đọc đăng nhập YouTube của {b}…"),
+            None => "Đăng nhập trong cửa sổ vừa mở…".into(),
+        };
+        std::thread::spawn(move || {
+            let got = match &browser {
+                Some(b) => account::from_browser(&tools, api.http(), b),
+                None => account::sign_in_window(),
+            };
+            let r = got.and_then(|c| {
+                api.set_cookie(Some(&c));
+                api.account_info().map(|i| (c, i))
+            });
+            match r {
+                Ok((cookie, (name, handle, photo))) => {
+                    let a = Account { cookie, name, handle, photo };
+                    a.save();
+                    *tools.cookie_file.lock() = Some(account::cookie_file());
+                    crate::log::add("TÀI KHOẢN", &format!("Đã đăng nhập {} {}", a.name, a.handle));
+                    *msg.lock() = format!("Đã đăng nhập: {}", a.name);
+                    *acct.lock() = Some(a);
+                    reset.store(true, Ordering::Relaxed);
+                }
+                Err(e) => {
+                    let old = acct.lock().clone();
+                    api.set_cookie(old.as_ref().map(|a| a.cookie.as_str()));
+                    crate::log::add("TÀI KHOẢN", &format!("Đăng nhập lỗi: {e}"));
+                    *msg.lock() = format!("Chưa đăng nhập được: {e}");
+                }
+            }
+            busy.store(false, Ordering::Relaxed);
+        });
+    }
+
+    pub fn sign_out(&self) {
+        Account::clear();
+        self.music.api.set_cookie(None);
+        *self.music.tools.cookie_file.lock() = None;
+        *self.acct.lock() = None;
+        *self.liked.lock() = Default::default();
+        *self.acct_msg.lock() = "Đã đăng xuất".into();
+        crate::log::add("TÀI KHOẢN", "Đã đăng xuất");
+        self.reset.store(true, Ordering::Relaxed);
     }
 
     fn want_dark(t: &str) -> bool {
@@ -336,20 +428,22 @@ impl App {
             .desired_width(f32::INFINITY)
             .margin(egui::vec2(10.0, 8.0));
         let r = ui.add(te);
-        if r.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-            acts.push(Action::Search(self.search.clone()));
-        }
-        if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+        let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+        if (r.has_focus() || r.lost_focus()) && enter {
+            self.sugg_open = false;
             acts.push(Action::Search(self.search.clone()));
         }
         if ui.input(|i| i.modifiers.command && i.key_pressed(egui::Key::F)) {
             r.request_focus();
         }
+        if r.gained_focus() || r.changed() {
+            self.sugg_open = true;
+        }
         if r.changed() {
             self.suggest_at = Some(std::time::Instant::now());
         }
         if let Some(t) = self.suggest_at
-            && t.elapsed().as_millis() > 280
+            && t.elapsed().as_millis() > 250
         {
             self.suggest_at = None;
             let q = self.search.trim().to_string();
@@ -362,28 +456,12 @@ impl App {
                 });
             }
         }
-        if r.has_focus() {
-            let sg = self.suggest.lock().clone();
-            let list: Vec<String> = if self.search.trim().is_empty() {
-                self.settings.lock().recent_searches.clone()
-            } else if sg.0 == self.search.trim() {
-                sg.1
-            } else {
-                vec![]
-            };
-            if !list.is_empty() {
-                egui::Frame::new().fill(p.card).corner_radius(10).inner_margin(6).show(ui, |ui| {
-                    for s in list.iter().take(8) {
-                        if ui.add(egui::Button::new(egui::RichText::new(s).size(13.0)).frame(false)).clicked() {
-                            self.search = s.clone();
-                            acts.push(Action::Search(s.clone()));
-                        }
-                    }
-                });
-            }
+        if self.sugg_open {
+            self.suggest_popup(ui, &v, r.rect, acts);
         }
-        ui.add_space(10.0);
+                ui.add_space(10.0);
         let route = self.route();
+        let signed = self.acct.lock().is_some();
         let nav = [
             (theme::HOME, "Trang chủ", Route::Home),
             (theme::EXPLORE, "Khám phá", Route::Explore),
@@ -394,6 +472,16 @@ impl App {
         for (i, t, r) in nav {
             if nav_item(ui, &v, &i, t, route == r).clicked() {
                 acts.push(Action::Go(r));
+            }
+        }
+        if signed {
+            ui.add_space(6.0);
+            ui.label(egui::RichText::new("THƯ VIỆN").size(11.0).color(p.sub));
+            for (i, t, id) in [(theme::HEART, "Bài hát đã thích", "VLLM"), (theme::LIBRARY, "Danh sách phát", "FEmusic_liked_playlists"), (theme::HISTORY, "Đã nghe gần đây", "FEmusic_history")] {
+                let r = Route::Browse { id: id.into(), params: None };
+                if nav_item(ui, &v, &i, t, route == r).clicked() {
+                    acts.push(Action::Go(r));
+                }
             }
         }
         ui.add_space(6.0);
@@ -424,12 +512,132 @@ impl App {
             if r.response.interact(egui::Sense::click()).clicked() {
                 acts.push(Action::Go(Route::Esp));
             }
+            ui.add_space(2.0);
+            self.account_chip(ui, &v, acts);
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 ui.add_space(6.0);
                 widgets::dots(ui, &chrono::Local::now().format("%H:%M").to_string(), 3.0, p.text, true);
             });
         });
+    }
+}
+
+impl App {
+    /// Suggestions below the search box: recent searches, suggested queries and quick results.
+    /// Stays open while it is clicked (it does not need the text box focus).
+    fn suggest_popup(&mut self, ui: &mut Ui, v: &View, anchor: egui::Rect, acts: &mut Vec<Action>) {
+        let p = v.pal;
+        let q = self.search.trim().to_string();
+        let sg = self.suggest.lock().clone();
+        let (queries, items): (Vec<String>, Vec<Item>) = if q.is_empty() {
+            (self.settings.lock().recent_searches.clone(), vec![])
+        } else if sg.0 == q {
+            (sg.1.queries.clone(), sg.1.items.clone())
+        } else {
+            (vec![], vec![])
+        };
+        let ctx = ui.ctx().clone();
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.sugg_open = false;
+            return;
+        }
+        if queries.is_empty() && items.is_empty() {
+            // nothing to show yet; close when the box is left
+            if ctx.input(|i| i.pointer.any_pressed()) && !ctx.input(|i| i.pointer.interact_pos()).is_some_and(|p| anchor.contains(p)) {
+                self.sugg_open = false;
+            }
+            return;
+        }
+        let width = 380.0f32.max(anchor.width());
+        let mut pick: Option<Action> = None;
+        let area = egui::Area::new(egui::Id::unique("navimusic-suggest"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(anchor.left_bottom() + egui::vec2(0.0, 4.0))
+            .show(&ctx, |ui| {
+                egui::Frame::popup(ui.style()).inner_margin(8).corner_radius(12).show(ui, |ui| {
+                    ui.set_width(width);
+                    if q.is_empty() {
+                        ui.label(egui::RichText::new("TÌM GẦN ĐÂY").size(11.0).color(p.sub));
+                    }
+                    for s in queries.iter().take(7) {
+                        let (rect, r) = ui.allocate_exact_size(egui::vec2(width, 30.0), egui::Sense::click());
+                        if r.hovered() {
+                            ui.painter().rect_filled(rect, 6, p.card2);
+                        }
+                        ui.painter().text(rect.left_center() + egui::vec2(14.0, 0.0), egui::Align2::CENTER_CENTER, widgets::ic(v, &theme::SEARCH), widgets::icon_font(12.0), p.sub);
+                        ui.painter().text(rect.left_center() + egui::vec2(32.0, 0.0), egui::Align2::LEFT_CENTER, s, egui::FontId::proportional(13.5), p.text);
+                        if r.clicked() {
+                            pick = Some(Action::Search(s.clone()));
+                            self.search = s.clone();
+                        }
+                    }
+                    if !items.is_empty() {
+                        ui.separator();
+                    }
+                    for it in items.iter().take(5) {
+                        let (rect, r) = ui.allocate_exact_size(egui::vec2(width, 50.0), egui::Sense::click());
+                        if r.hovered() {
+                            ui.painter().rect_filled(rect, 6, p.card2);
+                        }
+                        let tr = egui::Rect::from_min_size(rect.left_top() + egui::vec2(6.0, 5.0), egui::vec2(40.0, 40.0));
+                        let rad = if it.kind == crate::ytm::model::Kind::Artist { 20 } else { 6 };
+                        widgets::paint_thumb(ui, v, &it.thumb, tr, rad);
+                        let tw = width - 70.0;
+                        let t = ui.painter().layout_no_wrap(it.title.clone(), theme::semi(13.5), p.text);
+                        let t = if t.size().x > tw { ui.painter().layout(it.title.chars().take(48).collect::<String>() + "…", theme::semi(13.5), p.text, f32::INFINITY) } else { t };
+                        ui.painter().with_clip_rect(rect).galley(rect.left_top() + egui::vec2(56.0, 7.0), t, p.text);
+                        ui.painter().with_clip_rect(rect).text(rect.left_top() + egui::vec2(56.0, 28.0), egui::Align2::LEFT_TOP, &it.subtitle, egui::FontId::proportional(12.0), p.sub);
+                        if r.clicked() {
+                            pick = Some(Action::Item(it.clone()));
+                        }
+                    }
+                });
+            });
+        let popup = area.response.rect;
+        if let Some(a) = pick {
+            self.sugg_open = false;
+            acts.push(a);
+        } else if ctx.input(|i| i.pointer.any_pressed())
+            && let Some(pos) = ctx.input(|i| i.pointer.interact_pos())
+            && !popup.contains(pos)
+            && !anchor.contains(pos)
+        {
+            self.sugg_open = false;
+        }
+    }
+
+    /// Account at the bottom of the sidebar: picture and name, or "Đăng nhập".
+    fn account_chip(&mut self, ui: &mut Ui, v: &View, acts: &mut Vec<Action>) {
+        let p = v.pal;
+        let a = self.acct.lock().clone();
+        let (rect, r) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 40.0), egui::Sense::click());
+        if r.hovered() {
+            ui.painter().rect_filled(rect, 8, p.card);
+        }
+        let c = egui::pos2(rect.left() + 22.0, rect.center().y);
+        match &a {
+            Some(a) => {
+                let pr = egui::Rect::from_center_size(c, egui::vec2(28.0, 28.0));
+                widgets::paint_thumb(ui, v, &a.photo, pr, 14);
+                ui.painter().text(egui::pos2(rect.left() + 44.0, rect.center().y - 7.0), egui::Align2::LEFT_CENTER, &a.name, theme::semi(13.0), p.text);
+                ui.painter().text(egui::pos2(rect.left() + 44.0, rect.center().y + 9.0), egui::Align2::LEFT_CENTER, if a.handle.is_empty() { "Tài khoản Google" } else { &a.handle }, egui::FontId::proportional(11.5), p.sub);
+            }
+            None => {
+                ui.painter().circle_stroke(c, 13.0, egui::Stroke::new(1.0, p.sub));
+                ui.painter().text(c, egui::Align2::CENTER_CENTER, widgets::ic(v, &theme::PERSON), widgets::icon_font(13.0), p.sub);
+                let busy = self.acct_busy.load(Ordering::Relaxed);
+                ui.painter().text(egui::pos2(rect.left() + 44.0, rect.center().y), egui::Align2::LEFT_CENTER, if busy { "Đang đăng nhập…" } else { "Đăng nhập Google" }, theme::semi(13.0), p.text);
+            }
+        }
+        let r = r.on_hover_text(if a.is_some() { "Tài khoản (Cài đặt)" } else { "Đăng nhập để có thư viện và gợi ý riêng của bạn" });
+        if r.clicked() {
+            if a.is_some() {
+                acts.push(Action::Go(Route::Settings));
+            } else {
+                self.sign_in(None);
+            }
+        }
     }
 }
 
@@ -484,8 +692,35 @@ impl eframe::App for App {
             self.pos += 1;
         }
 
+        // bigger window, bigger app: scale with the window (1280 x 820 = 100%)
+        if self.selftest.is_none() {
+            let z = ctx.zoom_factor();
+            let full = ctx.content_rect();
+            let want = ((full.width() * z / 1280.0).min(full.height() * z / 820.0)).clamp(1.0, 1.6);
+            let want = (want * 20.0).round() / 20.0;
+            if (want - z).abs() > 0.01 {
+                ctx.set_zoom_factor(want);
+            }
+        }
+        if self.reset.swap(false, Ordering::Relaxed) {
+            self.pages.clear();
+            let r = self.route();
+            self.load(&r);
+        }
         let mut acts: Vec<Action> = vec![];
         let p = self.pal;
+        // glass: blurred cover of the playing song behind see-through panels
+        {
+            let full = ctx.content_rect();
+            ui.painter().rect_filled(full, 0, p.ink);
+            let cover = self.music.now().song.map(|s| crate::img::big_thumb(&s.thumb, 120)).unwrap_or_default();
+            if let Some(img) = self.img.blurred(&cover) {
+                let tint = if p.dark { Color32::from_gray(150) } else { Color32::from_white_alpha(150) };
+                let uv = widgets::cover_uv(egui::vec2(48.0, 48.0), full.size(), false);
+                img.uv(uv).tint(tint).paint_at(ui, full);
+            }
+        }
+        self.like_watch();
         egui::Panel::bottom("player")
             .exact_size(88.0)
             .frame(egui::Frame::new().fill(p.side).inner_margin(egui::Margin::symmetric(16, 10)))
@@ -564,6 +799,41 @@ impl App {
         ui.add_space(4.0);
     }
 
+    /// Ask YouTube Music whether the playing song is liked (once per song, when signed in).
+    fn like_watch(&self) {
+        if self.acct.lock().is_none() {
+            return;
+        }
+        let Some(s) = self.music.now().song else { return };
+        let mut g = self.liked.lock();
+        if g.0 == s.id {
+            return;
+        }
+        *g = (s.id.clone(), None);
+        let (api, liked, id) = (self.music.api.clone(), self.liked.clone(), s.id.clone());
+        std::thread::spawn(move || {
+            let st = api.liked(&id).unwrap_or(false);
+            let mut g = liked.lock();
+            if g.0 == id {
+                g.1 = Some(st);
+            }
+        });
+    }
+
+    fn set_like(&self, id: &str, on: bool) {
+        *self.liked.lock() = (id.to_string(), Some(on));
+        let (api, liked, id) = (self.music.api.clone(), self.liked.clone(), id.to_string());
+        std::thread::spawn(move || {
+            if let Err(e) = api.like(&id, on) {
+                crate::log::add("TÀI KHOẢN", &format!("Không lưu được lượt thích: {e}"));
+                let mut g = liked.lock();
+                if g.0 == id {
+                    g.1 = Some(!on);
+                }
+            }
+        });
+    }
+
     fn player_bar(&mut self, ui: &mut Ui, acts: &mut Vec<Action>) {
         let v = self.view();
         let p = v.pal;
@@ -575,7 +845,7 @@ impl App {
             ui.allocate_ui(egui::vec2(side_w, 66.0), |ui| {
                 ui.horizontal_centered(|ui| {
                     let url = n.song.as_ref().map(|s| s.thumb.clone()).unwrap_or_default();
-                    if widgets::thumb(ui, &v, &url, egui::vec2(56.0, 56.0), 6).on_hover_text("Đang phát").clicked() {
+                    if widgets::thumb(ui, &v, &url, egui::vec2(64.0, 64.0), 8).on_hover_text("Đang phát").clicked() {
                         acts.push(Action::Go(Route::Now));
                     }
                     ui.vertical(|ui| {
@@ -688,6 +958,16 @@ impl App {
                 let q_on = self.right == Some(panels::Tab::Queue);
                 if widgets::icon_btn(ui, &v, &theme::LIST, 32.0, q_on, "Tiếp theo").clicked() {
                     self.right = if q_on { None } else { Some(panels::Tab::Queue) };
+                }
+                if self.acct.lock().is_some()
+                    && let Some(s) = &n.song
+                {
+                    let (id, st) = self.liked.lock().clone();
+                    let on = id == s.id && st == Some(true);
+                    let i = if on { theme::HEART_ON } else { theme::HEART };
+                    if widgets::icon_btn(ui, &v, &i, 32.0, on, if on { "Bỏ thích" } else { "Thích (lưu vào Bài hát đã thích)" }).clicked() && id == s.id && st.is_some() {
+                        self.set_like(&s.id, !on);
+                    }
                 }
                 let mut vol = self.music.volume();
                 let r = ui.add(egui::Slider::new(&mut vol, 0.0..=1.0).show_value(false).trailing_fill(true));

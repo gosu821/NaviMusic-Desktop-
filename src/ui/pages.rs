@@ -36,6 +36,8 @@ pub fn show(app: &mut App, ui: &mut Ui, r: &Route, acts: &mut Vec<Action>) {
         Route::Charts => "Bảng xếp hạng",
         Route::Moods => "Tâm trạng và thể loại",
         Route::New => "Bản phát hành mới",
+        Route::Browse { id, .. } if id == "FEmusic_liked_playlists" => "Danh sách phát",
+        Route::Browse { id, .. } if id == "FEmusic_history" => "Đã nghe gần đây",
         _ => "",
     };
     egui::ScrollArea::vertical().id_salt(format!("{r:?}")).auto_shrink([false, false]).show(ui, |ui| {

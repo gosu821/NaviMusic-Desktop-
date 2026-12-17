@@ -1,4 +1,5 @@
-//! InnerTube WEB_REMIX client (music.youtube.com/youtubei/v1). Signed out, no account data.
+//! InnerTube WEB_REMIX client (music.youtube.com/youtubei/v1). Signed out, or signed in with the cookies of
+//! the user's Google account (kept on this computer, sent only to YouTube).
 
 use super::model::*;
 use super::parse;
@@ -15,6 +16,8 @@ pub struct Api {
     http: reqwest::blocking::Client,
     version: Mutex<Option<String>>,
     visitor: Mutex<String>,
+    /// (cookie header, SAPISID) of the signed in account
+    auth: Mutex<Option<(String, String)>>,
     pub hl: String,
     pub gl: String,
 }
@@ -29,11 +32,21 @@ impl Api {
             .connect_timeout(Duration::from_secs(10))
             .build()
             .expect("http client");
-        Api { http, version: Mutex::new(None), visitor: Mutex::new(String::new()), hl: hl.into(), gl: gl.into() }
+        Api { http, version: Mutex::new(None), visitor: Mutex::new(String::new()), auth: Mutex::new(None), hl: hl.into(), gl: gl.into() }
     }
 
     pub fn http(&self) -> &reqwest::blocking::Client {
         &self.http
+    }
+
+    /// Use (Some) or stop using (None) the cookies of a Google account.
+    pub fn set_cookie(&self, cookie: Option<&str>) {
+        *self.auth.lock() = cookie.and_then(|c| crate::account::sapisid(c).map(|s| (c.to_string(), s)));
+        self.visitor.lock().clear();
+    }
+
+    pub fn signed_in(&self) -> bool {
+        self.auth.lock().is_some()
     }
 
     fn version(&self) -> String {
@@ -66,12 +79,21 @@ impl Api {
     pub fn call(&self, ep: &str, mut body: Value, query: &str) -> Res<Value> {
         body["context"] = self.context();
         let url = format!("{BASE}{ep}?prettyPrint=false{query}");
-        let r = self
+        let mut rq = self
             .http
             .post(&url)
             .header("Origin", "https://music.youtube.com")
             .header("Referer", "https://music.youtube.com/")
-            .header("X-Goog-Visitor-Id", self.visitor.lock().clone())
+            .header("X-Goog-Visitor-Id", self.visitor.lock().clone());
+        if let Some((cookie, sid)) = self.auth.lock().clone() {
+            let ts = chrono::Utc::now().timestamp() as u64;
+            rq = rq
+                .header("Cookie", cookie)
+                .header("Authorization", crate::account::auth_header(&sid, ts, "https://music.youtube.com"))
+                .header("X-Goog-AuthUser", "0")
+                .header("X-Origin", "https://music.youtube.com");
+        }
+        let r = rq
             .json(&body)
             .send()
             .map_err(|e| format!("không kết nối được YouTube Music ({e})"))?;
@@ -120,7 +142,24 @@ impl Api {
         Ok(p)
     }
 
-    pub fn suggestions(&self, input: &str) -> Res<Vec<String>> {
+    /// Name, @handle and picture of the signed in account.
+    pub fn account_info(&self) -> Res<(String, String, String)> {
+        let v = self.call("account/account_menu", json!({}), "")?;
+        parse::account(&v).ok_or_else(|| "YouTube Music chưa nhận đăng nhập (cookie hết hạn?)".to_string())
+    }
+
+    /// Like (true) or remove the like (false) of a song.
+    pub fn like(&self, video_id: &str, on: bool) -> Res<()> {
+        self.call(if on { "like/like" } else { "like/removelike" }, json!({ "target": { "videoId": video_id } }), "").map(|_| ())
+    }
+
+    /// Whether the signed in user liked a song.
+    pub fn liked(&self, video_id: &str) -> Res<bool> {
+        let v = self.call("next", json!({ "videoId": video_id, "isAudioOnly": true }), "")?;
+        Ok(parse::like_status(&v).unwrap_or(false))
+    }
+
+    pub fn suggestions(&self, input: &str) -> Res<Suggest> {
         Ok(parse::suggestions(&self.call("music/get_search_suggestions", json!({ "input": input }), "")?))
     }
 

@@ -96,7 +96,9 @@ fn queue_and_lyrics() {
     assert!(w.songs.iter().all(|s| s.id.len() == 11 && !s.title.is_empty()));
     let (t, src) = parse::lyrics(&fx("lyrics")).unwrap();
     assert!(t.len() > 500 && src.contains("Musixmatch"));
-    assert_eq!(parse::suggestions(&fx("suggest")).len(), 6);
+    let sg = parse::suggestions(&fx("suggest"));
+    println!("suggest items: {:?}", sg.items.iter().map(|i| (&i.title, i.kind)).collect::<Vec<_>>());
+    assert_eq!(sg.queries.len(), 6);
     let m = parse::page(&fx("moods"));
     assert_eq!(m.shelves.iter().filter(|s| s.grid).count(), 2);
     assert!(m.shelves[0].items.iter().all(|i| matches!(i.endpoint, Some(Endpoint::Browse { .. }))));

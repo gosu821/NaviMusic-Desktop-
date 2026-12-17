@@ -1,6 +1,6 @@
 [package]
 name = "navimusic-desktop"
-version = "2.0.1"
+version = "2.1.0"
 edition = "2024"
 description = "NaviMusic Desktop: YouTube Music player and ESP32 NaviMusic display bridge for Windows"
 publish = false
@@ -19,6 +19,7 @@ serde_json = { version = "1.0.157", features = ["preserve_order"] }
 unicode-normalization = "0.1.26"
 regex = "1.13.2"
 md-5 = "0.11.0"
+sha1 = "0.11.0"
 chrono = "0.4.46"
 fastrand = "2.5.0"
 parking_lot = "0.13.0"
@@ -41,6 +42,8 @@ rfd = "0.18.0"
 btleplug = "0.13.6"
 tokio = { version = "1.54.2", features = ["rt-multi-thread", "time", "macros"] }
 futures = "0.3.34"
+winit = "0.30.13"
+wry = { version = "0.58.2", default-features = false }
 reqwest = { version = "0.13.5", default-features = false, features = ["native-tls"] }
 windows = { version = "0.62.2", features = [
     "Foundation",

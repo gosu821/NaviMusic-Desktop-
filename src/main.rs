@@ -127,6 +127,10 @@ mod tray {
 fn main() {
     crash_hook();
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // Google sign-in window, started by the app as a separate process
+    if let Some(i) = args.iter().position(|a| a == "--login") {
+        std::process::exit(navimusic::login::run(args.get(i + 1).map(|s| s.as_str()).unwrap_or("")));
+    }
     let selftest = args.iter().any(|a| a == "--selftest");
     let hidden = args.iter().any(|a| a == "--tray");
     if !selftest && install::run(&args) {
@@ -154,6 +158,13 @@ fn main() {
     let api = Arc::new(Api::new(&s.hl, &s.gl));
     let tools = Arc::new(Tools::new(tools_dir()));
     *tools.cookies_browser.lock() = s.cookies_browser.clone();
+    if !selftest && let Some(a) = navimusic::account::Account::load() {
+        api.set_cookie(Some(&a.cookie));
+        if !navimusic::account::cookie_file().exists() {
+            a.save();
+        }
+        *tools.cookie_file.lock() = Some(navimusic::account::cookie_file());
+    }
     let music = Music::new(api, tools, s.volume, s.autoplay);
     {
         let mut q = music.q.lock();

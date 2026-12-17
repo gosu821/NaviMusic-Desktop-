@@ -707,18 +707,47 @@ pub fn lyrics(v: &Value) -> Option<(String, String)> {
     (!t.trim().is_empty()).then(|| (t, text(get(r, "footer"))))
 }
 
-/// get_search_suggestions response: suggested queries.
-pub fn suggestions(v: &Value) -> Vec<String> {
-    let mut o = vec![];
+/// get_search_suggestions response: suggested queries and quick results (songs, artists, albums).
+pub fn suggestions(v: &Value) -> Suggest {
+    let mut o = Suggest::default();
     for sec in get(v, "contents").as_array().into_iter().flatten() {
         for c in get(sec, "searchSuggestionsSectionRenderer.contents").as_array().into_iter().flatten() {
             let t = text(get(c, "searchSuggestionRenderer.suggestion"));
             if !t.is_empty() {
-                o.push(t);
+                o.queries.push(t);
+            } else if let Some(it) = get(c, "musicResponsiveListItemRenderer").as_object().and_then(|_| responsive(get(c, "musicResponsiveListItemRenderer"))) {
+                o.items.push(it);
             }
         }
     }
     o
+}
+
+/// account/account_menu: (name, @handle, picture).
+pub fn account(v: &Value) -> Option<(String, String, String)> {
+    let h = get(v, "actions.0.openPopupAction.popup.multiPageMenuRenderer.header.activeAccountHeaderRenderer");
+    let name = text(get(h, "accountName"));
+    (!name.is_empty()).then(|| (name, text(get(h, "channelHandle")), thumb(get(h, "accountPhoto"))))
+}
+
+/// likeStatus of the playing song in a `next` response.
+pub fn like_status(v: &Value) -> Option<bool> {
+    fn find(v: &Value, d: u32) -> Option<bool> {
+        if d > 14 {
+            return None;
+        }
+        match v {
+            Value::Object(m) => {
+                if let Some(st) = m.get("likeButtonRenderer").and_then(|l| l.get("likeStatus")).and_then(|x| x.as_str()) {
+                    return Some(st == "LIKE");
+                }
+                m.values().find_map(|x| find(x, d + 1))
+            }
+            Value::Array(a) => a.iter().find_map(|x| find(x, d + 1)),
+            _ => None,
+        }
+    }
+    find(v, 0)
 }
 
 /// Client version from the music.youtube.com page.

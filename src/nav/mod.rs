@@ -166,6 +166,11 @@ pub fn start(tx: Sender<MediaControlEvent>, wake: Arc<dyn Fn() + Send + Sync>, a
     }
 }
 
+/// The ESP32 is connected with its lyrics on: the app's lyrics are wanted as if on screen.
+pub fn esp_wants_lyrics() -> bool {
+    NAV.get().is_some_and(|n| n.desk.link.is_connected() && n.settings.lock().lyrics)
+}
+
 /// Called every frame by the UI with what the player shows.
 pub fn sync(n: NowSnap) {
     if let Some(nav) = NAV.get() {

@@ -904,7 +904,9 @@ impl App {
         if playing && !heard && self.lyrics_ask.waiting() {
             ctx.request_repaint_after(super::lyrics_ask::STALLED);
         }
-        let seen = super::lyrics_ask::Seen { on_screen: self.lyrics_on_screen(), hidden: self.window_hidden, playing: heard };
+        // NaviMusic: the ESP32 shows the lyrics too, window hidden or not.
+        let esp = crate::nav::esp_wants_lyrics();
+        let seen = super::lyrics_ask::Seen { on_screen: self.lyrics_on_screen() || esp, hidden: self.window_hidden && !esp, playing: heard };
         match self.lyrics_ask.poll(now, seen) {
             super::lyrics_ask::Due::Now(track) => {
                 log::debug!("lyrics: asking for {} (on screen: {}, playing: {})", track.id, seen.on_screen, seen.playing);

@@ -220,18 +220,31 @@ impl Tools {
             args.push("--js-runtimes".into());
             args.push(format!("deno:{}", self.deno().display()));
         }
+        let url = format!("https://music.youtube.com/watch?v={id}");
+        let base = args.clone();
         let cb = self.cookies_browser.lock().clone();
         let cf = self.cookie_file.lock().clone();
-        if let Some(f) = cf.filter(|f| f.exists()) {
+        let with_cookies = if let Some(f) = cf.filter(|f| f.exists()) {
             // signed in to YouTube Music in the app
             args.push("--cookies".into());
             args.push(f.display().to_string());
+            true
         } else if !cb.trim().is_empty() {
             args.push("--cookies-from-browser".into());
             args.push(cb.trim().to_string());
+            true
+        } else {
+            false
+        };
+        args.push(url.clone());
+        let (mut ok, mut out, mut err) = self.run(&self.ytdlp(), &args, Duration::from_secs(60))?;
+        if !ok && with_cookies && cookie_failed(&err) {
+            // e.g. Chrome open and its cookie file locked: play without the sign-in
+            crate::log::add("NHẠC", &format!("Không đọc được cookie ({}), phát không kèm đăng nhập", err.lines().rfind(|l| l.contains("ERROR")).unwrap_or("").trim()));
+            let mut a = base;
+            a.push(url);
+            (ok, out, err) = self.run(&self.ytdlp(), &a, Duration::from_secs(60))?;
         }
-        args.push(format!("https://music.youtube.com/watch?v={id}"));
-        let (ok, out, err) = self.run(&self.ytdlp(), &args, Duration::from_secs(60))?;
         if !ok || out.trim().is_empty() {
             crate::log::add("NHẠC", &format!("yt-dlp lỗi: {}", err.trim().chars().take(400).collect::<String>()));
             return Err(explain(&err));
@@ -243,12 +256,18 @@ impl Tools {
     }
 }
 
+/// yt-dlp could not read the cookies (browser database locked or encrypted, bad cookie file).
+pub fn cookie_failed(err: &str) -> bool {
+    let l = err.to_lowercase();
+    l.contains("cookie") && (l.contains("could not copy") || l.contains("failed to decrypt") || l.contains("could not find") || l.contains("permission denied") || l.contains("invalid") || l.contains("cookies-from-browser") || l.contains("cookie database") || l.contains("load cookies"))
+}
+
 /// Short Vietnamese reason from yt-dlp's error output.
 pub fn explain(err: &str) -> String {
     let e = err.lines().rfind(|l| l.contains("ERROR")).unwrap_or(err.trim()).to_string();
     let l = e.to_lowercase();
     if l.contains("sign in to confirm") || l.contains("not a bot") {
-        "YouTube yêu cầu xác minh không phải bot. Vào Cài đặt, mục Phát nhạc, chọn trình duyệt đã đăng nhập YouTube.".into()
+        "YouTube yêu cầu xác minh không phải bot. Hãy Đăng nhập Google (góc dưới bên trái hoặc Cài đặt).".into()
     } else if l.contains("unavailable") || l.contains("private video") {
         "Bài này không phát được (bị ẩn hoặc chặn ở khu vực này).".into()
     } else if l.contains("age") && l.contains("confirm") {
@@ -281,6 +300,13 @@ pub fn stream_info(v: &Value) -> Option<StreamInfo> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cookie_errors() {
+        assert!(cookie_failed("ERROR: Could not copy Chrome cookie database. See https://github.com/yt-dlp/yt-dlp/issues/7271"));
+        assert!(cookie_failed("ERROR: Failed to decrypt with DPAPI. cookies"));
+        assert!(!cookie_failed("ERROR: [youtube] abc: Sign in to confirm you're not a bot"));
+    }
 
     #[test]
     fn info_fields() {

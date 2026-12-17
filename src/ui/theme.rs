@@ -112,6 +112,8 @@ pub fn fonts(ctx: &egui::Context) -> bool {
     if let Some(b) = read("segoeui.ttf") {
         f.font_data.insert("segoe".into(), Arc::new(FontData::from_owned(b)));
         f.families.get_mut(&FontFamily::Proportional).unwrap().insert(0, "segoe".into());
+        // Vietnamese letters missing from the monospace font (log page)
+        f.families.get_mut(&FontFamily::Monospace).unwrap().push("segoe".into());
     }
     let semi = read("seguisb.ttf").or_else(|| read("segoeuib.ttf"));
     let mut semi_fam = vec![];

@@ -48,6 +48,8 @@ struct Cur {
     /// Position to restore after re-opening an expired stream.
     started_at: Option<Instant>,
     fails: u32,
+    /// Songs skipped in a row because they could not be opened (stop after 3).
+    skips: u32,
     want_play: bool,
     /// Restored session: start this song at this position on the first play.
     resume: Option<(String, u64)>,
@@ -183,6 +185,7 @@ impl Music {
         if songs.is_empty() {
             return;
         }
+        self.cur.lock().skips = 0;
         self.q.lock().set(songs, start);
         self.bump();
         self.load_current(true);
@@ -256,6 +259,7 @@ impl Music {
     }
 
     pub fn jump(self: &Arc<Self>, i: usize) {
+        self.cur.lock().skips = 0;
         self.q.lock().jump(i);
         self.bump();
         self.load_current(true);
@@ -401,6 +405,7 @@ impl Music {
         }
         match r {
             Ok(info) => {
+                c.skips = 0;
                 c.stream_dur = info.duration_ms;
                 c.status.clear();
                 c.loading = false;
@@ -467,11 +472,15 @@ impl Music {
         // a song that could not be opened: skip after a moment (not when nothing else works)
         {
             let c = self.cur.lock();
-            let skip = !c.error.is_empty() && !c.loading && c.fails == 1 && self.engine.state().device_error.is_none();
+            let skip = !c.error.is_empty() && !c.loading && c.fails == 1 && c.skips < 3 && self.engine.state().device_error.is_none();
             drop(c);
             if skip && self.q.lock().remaining() > 0 {
                 std::thread::sleep(Duration::from_millis(1500));
-                self.cur.lock().fails = 2;
+                {
+                    let mut c = self.cur.lock();
+                    c.fails = 2;
+                    c.skips += 1;
+                }
                 self.next();
             }
         }

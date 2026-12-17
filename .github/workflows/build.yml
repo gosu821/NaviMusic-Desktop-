@@ -21,9 +21,8 @@ jobs:
       - name: Tests
         run: cargo test --locked
   windows:
-    name: Build and release (Windows)
+    name: Build (Windows)
     runs-on: windows-latest
-    needs: linux
     env:
       # Faster than ytm-rs's release profile (fat LTO, one codegen unit); same code.
       CARGO_PROFILE_RELEASE_LTO: thin
@@ -40,9 +39,18 @@ jobs:
         with:
           name: NaviMusicDesktop-exe
           path: NaviMusicDesktop.exe
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    needs: [linux, windows]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: NaviMusicDesktop-exe
       # Each push to main: release the version in Cargo.toml (the app updates itself from it)
       - name: GitHub Release
-        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

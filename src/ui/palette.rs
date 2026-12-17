@@ -118,6 +118,8 @@ fn song_acts(t: &Track, logged_in: bool, disliked: bool, file: SongFile) -> Vec<
     }
     out.push((Act::CopyLink, crate::tr!("ui-copy-link"), icon::LINK));
     match file {
+        // NaviMusic only streams: no Download.
+        SongFile::None if !crate::nav::DOWNLOADS => {}
         SongFile::None => out.push((Act::Download, crate::tr!("settings-download"), icon::DOWNLOAD)),
         SongFile::Own => out.push((Act::Download, crate::tr!("widget-delete-download"), icon::TRASH_2)),
         SongFile::Other => {}
@@ -995,7 +997,7 @@ mod tests {
     fn a_song_with_everything_has_every_action_in_its_menus_order() {
         let t = song("dQw4w9WgXcQ", Some("MPREb_album"), Some("UCartist"));
         use Act::*;
-        assert_eq!(acts(&t, true, false, SongFile::None), [Dislike, AddToPlaylist, CopyLink, Download, Radio, Album, Artist, SongInfo]);
+        assert_eq!(acts(&t, true, false, SongFile::None), [Dislike, AddToPlaylist, CopyLink, Radio, Album, Artist, SongInfo]);
     }
 
     #[test]
@@ -1003,7 +1005,7 @@ mod tests {
         let t = song("dQw4w9WgXcQ", Some("MPREb_album"), Some("UCartist"));
         let signed_out = acts(&t, false, false, SongFile::None);
         assert!(!signed_out.contains(&Act::Dislike) && !signed_out.contains(&Act::AddToPlaylist), "listed signed out");
-        assert!(signed_out.contains(&Act::CopyLink) && signed_out.contains(&Act::Radio) && signed_out.contains(&Act::Download));
+        assert!(signed_out.contains(&Act::CopyLink) && signed_out.contains(&Act::Radio) && !signed_out.contains(&Act::Download));
         // And run signed out (signed out since it opened), they do nothing.
         assert!(song_action(Act::Dislike, t.clone(), false, false, SongFile::None).is_none());
         assert!(song_action(Act::Dislike, t.clone(), false, true, SongFile::None).is_none());
@@ -1022,10 +1024,11 @@ mod tests {
     #[test]
     fn download_turns_to_delete_and_a_song_versions_file_has_neither() {
         let t = song("dQw4w9WgXcQ", None, None);
-        assert_eq!(act_label(&t, false, false, SongFile::None, Act::Download), Some("Download"));
+        // NaviMusic: no Download for a song not saved.
+        assert_eq!(act_label(&t, false, false, SongFile::None, Act::Download), None);
         assert_eq!(act_label(&t, false, false, SongFile::Own, Act::Download), Some("Delete from downloads folder"));
         assert_eq!(act_label(&t, false, false, SongFile::Other, Act::Download), None);
-        assert!(matches!(song_action(Act::Download, t.clone(), false, false, SongFile::None), Some(Action::Download(s)) if s.id == t.id));
+        assert!(song_action(Act::Download, t.clone(), false, false, SongFile::None).is_none());
         assert!(matches!(song_action(Act::Download, t.clone(), false, false, SongFile::Own), Some(Action::DeleteDownload(s)) if s.id == t.id));
         // Its music video's: kept under the song version's id, so not deleted from here.
         assert!(song_action(Act::Download, t, false, false, SongFile::Other).is_none());

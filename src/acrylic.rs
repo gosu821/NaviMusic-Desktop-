@@ -68,7 +68,7 @@ fn accent(h: windows::Win32::Foundation::HWND, dark: bool) -> bool {
         let Some(f) = GetProcAddress(m, s!("SetWindowCompositionAttribute")) else { return false };
         let f: SetWca = core::mem::transmute(f);
         // gradient colour is AABBGGRR
-        let mut p = AccentPolicy { state: 4, flags: 2, gradient: if dark { 0x66101010 } else { 0x66F2F2F2 }, animation: 0 };
+        let mut p = AccentPolicy { state: 4, flags: 2, gradient: if dark { 0xB8101010 } else { 0x99F2F2F2 }, animation: 0 };
         let mut d = Data { attrib: 19, data: &mut p as *mut AccentPolicy as *mut core::ffi::c_void, size: core::mem::size_of::<AccentPolicy>() };
         f(h, &mut d) != 0
     }

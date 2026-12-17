@@ -136,7 +136,7 @@ mod imp {
     use crate::nav::proto;
     use btleplug::api::{Central, Manager as _, Peripheral as _, ScanFilter, WriteType};
     use btleplug::platform::{Adapter, Manager, Peripheral};
-    use futures::StreamExt;
+    use futures_util::StreamExt;
     use std::time::Duration;
 
     pub fn run(link: Arc<Link>) {

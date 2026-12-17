@@ -33,5 +33,5 @@ Từ bản 3.0, phần nghe nhạc là **[ytm-rs](https://github.com/grapedjuice
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- **v3.0.2** (2026-12-17): tự theo ytm-rs nightly (ghép, build, phát hành mỗi khi có bản mới)
+- **v3.0.3** (2026-12-17): ESP32 nhận đúng lời app đang hiện, kèm thời gian từng chữ
 <!-- CHANGELOG:END -->

@@ -159,8 +159,27 @@ pub fn from_browser(tools: &crate::player::resolve::Tools, http: &reqwest::block
     if sapisid(&c).is_some() {
         return Ok(c);
     }
-    let e = err.lines().rev().find(|l| l.contains("ERROR")).unwrap_or("").trim().to_string();
-    Err(if e.is_empty() { format!("{browser} chưa đăng nhập YouTube trên máy này") } else { format!("không đọc được đăng nhập của {browser}: {e}") })
+    Err(browser_error(browser, &err))
+}
+
+/// Plain Vietnamese reason and what to do when a browser's cookies could not be read.
+pub fn browser_error(browser: &str, err: &str) -> String {
+    let l = err.to_lowercase();
+    let chromium = matches!(browser, "chrome" | "edge" | "brave" | "opera");
+    if l.contains("could not copy") || l.contains("database is locked") || l.contains("permission denied") {
+        if chromium {
+            return format!("{browser} đang mở và khóa file cookie (và các bản mới còn mã hóa cookie). Hãy bấm \"Đăng nhập Google\" ở bên trái, hoặc dùng Firefox.");
+        }
+        return format!("{browser} đang mở và khóa file cookie. Đóng hẳn {browser} rồi thử lại, hoặc bấm \"Đăng nhập Google\".");
+    }
+    if l.contains("failed to decrypt") || l.contains("dpapi") || l.contains("app-bound") {
+        return format!("{browser} mã hóa cookie nên app không đọc được. Hãy bấm \"Đăng nhập Google\" ở bên trái, hoặc dùng Firefox.");
+    }
+    if l.contains("could not find") && l.contains("cookies") {
+        return format!("không thấy {browser} trên máy này.");
+    }
+    let e = err.lines().rev().find(|l| l.contains("ERROR")).unwrap_or("").trim();
+    if e.is_empty() { format!("{browser} chưa đăng nhập YouTube trên máy này") } else { format!("không đọc được đăng nhập của {browser}: {e}") }
 }
 
 #[cfg(test)]
@@ -180,5 +199,8 @@ mod tests {
         assert_eq!(from_netscape(&n), "PREF=a; SAPISID=abc/def; __Secure-3PAPISID=zzz");
         let jar = "# Netscape\n#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tx\n.google.com\tTRUE\t/\tTRUE\t0\tNID\ty\n";
         assert_eq!(from_netscape(jar), "SID=x");
+        assert!(browser_error("chrome", "ERROR: Could not copy Chrome cookie database. See x").contains("Đăng nhập Google"));
+        assert!(browser_error("firefox", "ERROR: Could not copy Firefox cookie database").contains("Đóng hẳn firefox"));
+        assert!(browser_error("edge", "").contains("chưa đăng nhập"));
     }
 }

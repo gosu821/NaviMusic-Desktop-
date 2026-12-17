@@ -43,9 +43,7 @@ pub fn show(app: &mut App, ui: &mut Ui, r: &Route, acts: &mut Vec<Action>) {
     egui::ScrollArea::vertical().id_salt(format!("{r:?}")).auto_shrink([false, false]).show(ui, |ui| {
         ui.set_width(ui.available_width() - 8.0);
         if !title.is_empty() {
-            ui.add_space(6.0);
-            widgets::dots(ui, title, 3.2, v.pal.text, false);
-            ui.add_space(14.0);
+            widgets::page_title(ui, &v, title);
         }
         if let Route::Search { q, params } = r {
             ui.label(RichText::new(format!("Kết quả cho \"{q}\"")).font(theme::semi(22.0)));

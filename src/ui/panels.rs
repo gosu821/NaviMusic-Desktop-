@@ -25,7 +25,6 @@ pub struct UiState {
     token_shown: bool,
     /// "?" explanation kept open in settings
     pub help: Option<&'static str>,
-    browser: String,
 }
 
 pub fn right(app: &mut App, ui: &mut Ui, tab: Tab, acts: &mut Vec<Action>) {
@@ -219,8 +218,10 @@ fn card<R>(ui: &mut Ui, v: &View, title: &str, add: impl FnOnce(&mut Ui) -> R) -
         .inner_margin(16)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.label(RichText::new(title).font(theme::semi(12.5)).color(v.pal.sub));
-            ui.add_space(8.0);
+            if !title.is_empty() {
+                ui.label(RichText::new(title).font(theme::semi(12.5)).color(v.pal.sub));
+                ui.add_space(8.0);
+            }
             add(ui)
         })
         .inner
@@ -234,29 +235,8 @@ pub fn esp(app: &mut App, ui: &mut Ui) {
     let con = d.link.is_connected();
     egui::ScrollArea::vertical().id_salt("esp").auto_shrink([false, false]).show(ui, |ui| {
         ui.set_width(ui.available_width() - 8.0);
-        widgets::dots(ui, "ESP32", 3.2, p.text, false);
-        ui.add_space(12.0);
-        // clock + stats like the ESP32 top bar
-        card(ui, &v, "MÁY TÍNH", |ui| {
-            ui.horizontal(|ui| {
-                widgets::dots(ui, &chrono::Local::now().format("%H:%M").to_string(), 6.0, p.text, true);
-                ui.add_space(30.0);
-                for (lab, val) in [
-                    ("CPU %", if dv.cpu >= 0 { dv.cpu.to_string() } else { "--".into() }),
-                    ("RAM %", if dv.ram >= 0 { dv.ram.to_string() } else { "--".into() }),
-                    (if dv.bat < 0 { "NGUỒN" } else if dv.chg { "PIN % +" } else { "PIN %" }, if dv.bat >= 0 { dv.bat.to_string() } else { "AC".into() }),
-                ] {
-                    ui.vertical(|ui| {
-                        widgets::dots(ui, &val, 3.6, p.text, true);
-                        ui.label(RichText::new(lab).size(11.0).color(p.sub));
-                    });
-                    ui.add_space(18.0);
-                }
-            });
-            ui.label(RichText::new(chrono::Local::now().format("%d/%m/%Y").to_string()).color(p.sub));
-        });
-        ui.add_space(10.0);
-        card(ui, &v, "KẾT NỐI", |ui| {
+        widgets::page_title(ui, &v, "ESP32");
+        card(ui, &v, "", |ui| {
             ui.horizontal(|ui| {
                 let (rr, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
                 ui.painter().circle_filled(rr.center(), 5.0, if con { p.ok } else { p.accent });
@@ -269,6 +249,12 @@ pub fn esp(app: &mut App, ui: &mut Ui) {
                 "Bật ESP32 và Bluetooth của laptop. App tự tìm và nối lại.".into()
             }).color(p.sub));
             ui.add_space(6.0);
+            ui.label(RichText::new(format!(
+                "CPU {}%  ·  RAM {}%  ·  {}",
+                if dv.cpu >= 0 { dv.cpu.to_string() } else { "--".into() },
+                if dv.ram >= 0 { dv.ram.to_string() } else { "--".into() },
+                if dv.bat >= 0 { format!("PIN {}%{}", dv.bat, if dv.chg { " (sạc)" } else { "" }) } else { "cắm điện".into() }
+            )).size(12.0).color(p.sub));
             let sh = &dv.shown;
             if !sh.title.is_empty() {
                 ui.label(format!("Đang gửi: {} · {}", sh.title, sh.artist));
@@ -319,7 +305,7 @@ pub fn esp(app: &mut App, ui: &mut Ui) {
             }
         });
         ui.add_space(10.0);
-        card(ui, &v, "MÀN CHỜ ESP32", |ui| {
+        card(ui, &v, "Màn chờ", |ui| {
             let mut s = app.settings.lock().clone();
             let mut changed = false;
             ui.horizontal(|ui| {
@@ -380,7 +366,7 @@ pub fn esp(app: &mut App, ui: &mut Ui) {
             }
         });
         ui.add_space(10.0);
-        card(ui, &v, "FIRMWARE ESP32", |ui| {
+        card(ui, &v, "Firmware", |ui| {
             fw_update(app, &v, ui, &d, &dv);
         });
         ui.add_space(30.0);
@@ -441,14 +427,14 @@ pub fn settings(app: &mut App, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     egui::ScrollArea::vertical().id_salt("settings").auto_shrink([false, false]).show(ui, |ui| {
         ui.set_width(ui.available_width() - 8.0);
-        widgets::dots(ui, "CÀI ĐẶT", 3.2, p.text, false);
-        ui.add_space(12.0);
+        widgets::page_title(ui, &v, "Cài đặt");
         let mut theme_pick = None;
         let mut help = app.ui_state.help;
         account_card(app, &v, ui, &mut help);
         ui.add_space(10.0);
-        card(ui, &v, "CHUNG", |ui| {
+        card(ui, &v, "", |ui| {
             let mut s = app.settings.lock().clone();
+            let mut save = false;
             ui.horizontal(|ui| {
                 ui.label("Giao diện");
                 for (k, t) in [("light", "Sáng"), ("dark", "Tối"), ("system", "Theo Windows")] {
@@ -458,76 +444,113 @@ pub fn settings(app: &mut App, ui: &mut Ui) {
                 }
             });
             ui.horizontal(|ui| {
-                if ui.checkbox(&mut s.auto_start, "Khởi động cùng Windows").changed() {
-                    crate::install::auto_start(s.auto_start);
-                    s.save();
-                    *app.settings.lock() = s.clone();
-                }
-                widgets::help(ui, &v, &mut help, "autostart", "App chạy ẩn ở khay hệ thống khi mở máy, để ESP32 luôn có dữ liệu.");
-            });
-            widgets::help_text(ui, &v, &help, "autostart", "App chạy ẩn ở khay hệ thống khi mở máy, để ESP32 luôn có dữ liệu.");
-        });
-        if let Some(t) = theme_pick {
-            app.set_theme(&ctx, t);
-        }
-        ui.add_space(10.0);
-        card(ui, &v, "PHÁT NHẠC", |ui| {
-            let mut s = app.settings.lock().clone();
-            let mut save = false;
-            let mut auto = app.music.autoplay.load(Ordering::Relaxed);
-            if ui.checkbox(&mut auto, "Tự phát bài tương tự khi hết hàng chờ").changed() {
-                app.music.autoplay.store(auto, Ordering::Relaxed);
-                s.autoplay = auto;
-                save = true;
-            }
-            const REGION: &str = "Gợi ý, bảng xếp hạng và kết quả tìm theo khu vực này. Có hiệu lực sau khi mở lại app.";
-            ui.horizontal(|ui| {
-                ui.label("Khu vực nội dung");
-                for (hl, gl, t) in [("vi", "VN", "Việt Nam"), ("en", "US", "Mỹ (tiếng Anh)")] {
+                ui.label("Khu vực");
+                for (hl, gl, t) in [("vi", "VN", "Việt Nam"), ("en", "US", "Mỹ")] {
                     if ui.selectable_label(s.hl == hl && s.gl == gl, t).clicked() {
                         s.hl = hl.into();
                         s.gl = gl.into();
                         save = true;
                     }
                 }
-                widgets::help(ui, &v, &mut help, "region", REGION);
+                widgets::help(ui, &v, &mut help, "region", "Gợi ý, bảng xếp hạng và kết quả tìm theo khu vực này. Có hiệu lực sau khi mở lại app.");
             });
-            widgets::help_text(ui, &v, &help, "region", REGION);
-            ui.add_space(6.0);
-            const VERIFY: &str = "Chỉ cần khi chưa đăng nhập và bài không phát được vì YouTube nghi là bot. Cookie đọc trên máy này, không gửi đi đâu khác ngoài YouTube.";
+            widgets::help_text(ui, &v, &help, "region", "Gợi ý, bảng xếp hạng và kết quả tìm theo khu vực này. Có hiệu lực sau khi mở lại app.");
+            let mut auto = app.music.autoplay.load(Ordering::Relaxed);
+            if ui.checkbox(&mut auto, "Tự phát bài tương tự khi hết hàng chờ").changed() {
+                app.music.autoplay.store(auto, Ordering::Relaxed);
+                s.autoplay = auto;
+                save = true;
+            }
+            if ui.checkbox(&mut s.auto_start, "Khởi động cùng Windows").changed() {
+                crate::install::auto_start(s.auto_start);
+                save = true;
+            }
+            if save {
+                s.save();
+                *app.settings.lock() = s;
+            }
+        });
+        if let Some(t) = theme_pick {
+            app.set_theme(&ctx, t);
+        }
+        ui.add_space(10.0);
+        card(ui, &v, "", |ui| {
+            let mut s = app.settings.lock().clone();
+            let st = updater::STATE.lock().clone();
+            let busy = app.ui_state.upd_busy.load(Ordering::Relaxed);
             ui.horizontal(|ui| {
-                ui.label("Khi YouTube hỏi xác minh, dùng trình duyệt");
+                ui.label(format!("Phiên bản {}", updater::CURRENT));
+                if updater::app_new() {
+                    if ui.add_enabled(!busy, egui::Button::new(format!("Cập nhật lên {}", st.app.as_ref().map(|a| a.tag.clone()).unwrap_or_default()))).clicked() {
+                        install_update(app);
+                    }
+                } else if ui.add_enabled(!busy, egui::Button::new("Kiểm tra cập nhật")).clicked() {
+                    let (tok, b) = (s.gh_token.clone(), app.ui_state.upd_busy.clone());
+                    b.store(true, Ordering::Relaxed);
+                    std::thread::spawn(move || {
+                        updater::check(&tok);
+                        b.store(false, Ordering::Relaxed);
+                    });
+                }
+            });
+            let info = if !st.last_error.is_empty() {
+                format!("Lỗi: {}", st.last_error)
+            } else if let Some(t) = st.checked_at {
+                format!("Kiểm tra lúc {}{}", t.format("%H:%M"), if updater::app_new() { " · có bản mới" } else { " · đang dùng bản mới nhất" })
+            } else {
+                String::new()
+            };
+            if !info.is_empty() {
+                ui.label(RichText::new(info).size(12.0).color(p.sub));
+            }
+            let m = app.ui_state.upd_msg.lock().clone();
+            if !m.is_empty() {
+                ui.label(RichText::new(m).size(12.0).color(p.sub));
+            }
+            if ui.checkbox(&mut s.upd_auto, "Tự cập nhật app").changed() {
+                s.save();
+                *app.settings.lock() = s;
+            }
+        });
+        ui.add_space(10.0);
+        egui::CollapsingHeader::new(RichText::new("Nâng cao").color(p.sub)).default_open(false).show(ui, |ui| {
+            let mut s = app.settings.lock().clone();
+            let mut save = false;
+            ui.horizontal(|ui| {
+                ui.label("Token GitHub (chỉ đọc)");
+                let r = ui.add(egui::TextEdit::singleline(&mut s.gh_token).password(!app.ui_state.token_shown).desired_width(220.0));
+                save |= r.changed();
+                if ui.small_button(if app.ui_state.token_shown { "Ẩn" } else { "Hiện" }).clicked() {
+                    app.ui_state.token_shown = !app.ui_state.token_shown;
+                }
+                widgets::help(ui, &v, &mut help, "token", "Dùng để tải bản mới của app và firmware từ GitHub. Token chỉ lưu trên máy này.");
+            });
+            widgets::help_text(ui, &v, &help, "token", "Dùng để tải bản mới của app và firmware từ GitHub. Token chỉ lưu trên máy này.");
+            save |= ui.checkbox(&mut s.upd_check, "Tự kiểm tra bản mới").changed();
+            save |= ui.checkbox(&mut s.upd_notify, "Thông báo khi có bản mới").changed();
+            ui.horizontal(|ui| {
+                ui.label("Khi YouTube hỏi xác minh, dùng cookie của");
                 egui::ComboBox::from_id_salt("cookies")
-                    .selected_text(if s.cookies_browser.is_empty() { "Không dùng".to_string() } else { s.cookies_browser.clone() })
+                    .selected_text(if s.cookies_browser.is_empty() { "không dùng".to_string() } else { s.cookies_browser.clone() })
                     .show_ui(ui, |ui| {
                         for b in ["", "edge", "chrome", "firefox", "brave", "opera"] {
-                            if ui.selectable_label(s.cookies_browser == b, if b.is_empty() { "Không dùng" } else { b }).clicked() {
+                            if ui.selectable_label(s.cookies_browser == b, if b.is_empty() { "không dùng" } else { b }).clicked() {
                                 s.cookies_browser = b.into();
                                 *app.music.tools.cookies_browser.lock() = b.into();
                                 save = true;
                             }
                         }
                     });
-                widgets::help(ui, &v, &mut help, "verify", VERIFY);
+                widgets::help(ui, &v, &mut help, "verify", "Chỉ cần khi chưa đăng nhập và bài không phát được vì YouTube nghi là bot. Cookie đọc trên máy này, không gửi đi đâu khác ngoài YouTube.");
             });
-            widgets::help_text(ui, &v, &help, "verify", VERIFY);
+            widgets::help_text(ui, &v, &help, "verify", "Chỉ cần khi chưa đăng nhập và bài không phát được vì YouTube nghi là bot. Cookie đọc trên máy này, không gửi đi đâu khác ngoài YouTube.");
             if save {
                 s.save();
                 *app.settings.lock() = s;
             }
-            ui.add_space(8.0);
             let tools = app.music.tools.clone();
-            let ts = tools.status.lock().clone();
-            const TOOLS: &str = "yt-dlp (Unlicense) và deno (MIT) lấy luồng âm thanh của bài. Chúng chạy như chương trình riêng, tải về khi phát bài đầu tiên.";
             ui.horizontal(|ui| {
-                ui.label(format!("Bộ lấy luồng nhạc: yt-dlp + deno ({})", if tools.ready() { "đã có" } else { "chưa tải" }));
-                widgets::help(ui, &v, &mut help, "tools", TOOLS);
-            });
-            widgets::help_text(ui, &v, &help, "tools", TOOLS);
-            if !ts.is_empty() {
-                ui.label(RichText::new(ts).size(12.0).color(p.sub));
-            }
-            ui.horizontal(|ui| {
+                ui.label(format!("yt-dlp + deno: {}", if tools.ready() { "đã có" } else { "chưa tải" }));
                 if ui.add_enabled(tools.ready(), egui::Button::new("Cập nhật yt-dlp")).clicked() {
                     let msg = app.ui_state.tools_msg.clone();
                     *msg.lock() = "Đang cập nhật yt-dlp…".into();
@@ -539,88 +562,15 @@ pub fn settings(app: &mut App, ui: &mut Ui) {
                         }
                     });
                 }
-                if ui.button("Kiểm tra phiên bản").clicked() {
-                    let msg = app.ui_state.tools_msg.clone();
-                    let t = tools.clone();
-                    std::thread::spawn(move || {
-                        *msg.lock() = match t.version() {
-                            Some(v) => format!("yt-dlp {v}"),
-                            None => "Chưa có yt-dlp".into(),
-                        }
-                    });
-                }
             });
+            let ts = tools.status.lock().clone();
+            if !ts.is_empty() {
+                ui.label(RichText::new(ts).size(12.0).color(p.sub));
+            }
             let m = app.ui_state.tools_msg.lock().clone();
             if !m.is_empty() {
                 ui.label(RichText::new(m).size(12.0).color(p.sub));
             }
-        });
-        ui.add_space(10.0);
-        card(ui, &v, "CẬP NHẬT", |ui| {
-            let mut s = app.settings.lock().clone();
-            let mut save = false;
-            ui.horizontal(|ui| {
-                ui.label("Token GitHub (chỉ đọc)");
-                let r = ui.add(egui::TextEdit::singleline(&mut s.gh_token).password(!app.ui_state.token_shown).desired_width(260.0));
-                save |= r.lost_focus() && r.changed() || r.changed();
-                if ui.small_button(if app.ui_state.token_shown { "Ẩn" } else { "Hiện" }).clicked() {
-                    app.ui_state.token_shown = !app.ui_state.token_shown;
-                }
-                widgets::help(ui, &v, &mut help, "token", "Dùng để tải bản mới của app và firmware từ GitHub. Token chỉ lưu trên máy này.");
-            });
-            widgets::help_text(ui, &v, &help, "token", "Dùng để tải bản mới của app và firmware từ GitHub. Token chỉ lưu trên máy này.");
-            save |= ui.checkbox(&mut s.upd_check, "Tự kiểm tra bản mới").changed();
-            save |= ui.checkbox(&mut s.upd_notify, "Thông báo khi có bản mới").changed();
-            save |= ui.checkbox(&mut s.upd_auto, "Tự cập nhật app").changed();
-            if save {
-                s.save();
-                *app.settings.lock() = s.clone();
-            }
-            let st = updater::STATE.lock().clone();
-            ui.add_space(6.0);
-            ui.label(format!("App: {}{}", updater::CURRENT, st.app.as_ref().map(|a| format!("  ·  mới nhất {}", a.tag)).unwrap_or_default()));
-            ui.label(RichText::new(if !st.last_error.is_empty() {
-                format!("Lỗi: {}", st.last_error)
-            } else {
-                match st.checked_at {
-                    Some(t) => format!("Kiểm tra lúc {}{}", t.format("%H:%M"), if updater::app_new() { " · có bản app mới" } else { "" }),
-                    None => "Chưa kiểm tra".into(),
-                }
-            }).size(12.0).color(p.sub));
-            let busy = app.ui_state.upd_busy.load(Ordering::Relaxed);
-            ui.horizontal(|ui| {
-                if ui.add_enabled(!busy, egui::Button::new("Kiểm tra ngay")).clicked() {
-                    let (tok, b) = (s.gh_token.clone(), app.ui_state.upd_busy.clone());
-                    b.store(true, Ordering::Relaxed);
-                    std::thread::spawn(move || {
-                        updater::check(&tok);
-                        b.store(false, Ordering::Relaxed);
-                    });
-                }
-                if ui.add_enabled(updater::app_new() && !busy, egui::Button::new("Cập nhật app")).clicked() {
-                    install_update(app);
-                }
-            });
-            let m = app.ui_state.upd_msg.lock().clone();
-            if !m.is_empty() {
-                ui.label(RichText::new(m).size(12.0).color(p.sub));
-            }
-            if let Some(a) = &st.app
-                && updater::app_new()
-                && !a.notes.is_empty()
-            {
-                ui.add_space(4.0);
-                ui.label(RichText::new(&a.notes).size(12.0).color(p.sub));
-            }
-        });
-        ui.add_space(10.0);
-        const ABOUT: &str = "Nghe YouTube Music và đưa bài hát, lời, ảnh bìa lên màn hình ESP32 NaviMusic. Chỉ phát trực tuyến, không lưu nhạc về máy.";
-        card(ui, &v, "GIỚI THIỆU", |ui| {
-            ui.horizontal(|ui| {
-                ui.label(format!("NaviMusic Desktop {} · viết bằng Rust", updater::CURRENT));
-                widgets::help(ui, &v, &mut help, "about", ABOUT);
-            });
-            widgets::help_text(ui, &v, &help, "about", ABOUT);
         });
         ui.add_space(30.0);
         app.ui_state.help = help;
@@ -630,8 +580,8 @@ pub fn settings(app: &mut App, ui: &mut Ui) {
 /// Google account: sign in (app window or a browser's sign-in), name, sign out.
 fn account_card(app: &mut App, v: &View, ui: &mut Ui, help: &mut Option<&'static str>) {
     let p = v.pal;
-    const ACC: &str = "Đăng nhập bằng Chrome mở một cửa sổ Chrome riêng (không đụng tới Chrome đang dùng), bạn đăng nhập như bình thường, app lấy cookie rồi tự đóng cửa sổ đó. Đăng nhập để có trang chủ gợi ý theo gu của bạn, Bài hát đã thích, Danh sách phát, Đã nghe gần đây và nút Thích. Bạn nhập mật khẩu trên trang của Google; app chỉ giữ cookie đăng nhập trên máy này và chỉ gửi cho YouTube.";
-    card(ui, v, "TÀI KHOẢN YOUTUBE MUSIC", |ui| {
+    const ACC: &str = "Mở một cửa sổ Chrome riêng, bạn đăng nhập như bình thường, app lấy cookie rồi tự đóng cửa sổ đó. Có trang chủ theo gu, Bài hát đã thích, Danh sách phát và nút Thích. App chỉ giữ cookie trên máy này và chỉ gửi cho YouTube.";
+    card(ui, v, "", |ui| {
         let a = app.acct.lock().clone();
         let busy = app.acct_busy.load(Ordering::Relaxed);
         match a {
@@ -651,23 +601,8 @@ fn account_card(app: &mut App, v: &View, ui: &mut Ui, help: &mut Option<&'static
             }
             None => {
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(!busy, egui::Button::new(RichText::new("Đăng nhập bằng Chrome").font(theme::semi(13.5)))).clicked() {
+                    if ui.add_enabled(!busy, egui::Button::new(RichText::new("Đăng nhập Google").font(theme::semi(13.5)))).clicked() {
                         app.sign_in(Some("@chrome".into()));
-                    }
-                    if ui.add_enabled(!busy, egui::Button::new("Cửa sổ của app")).clicked() {
-                        app.sign_in(None);
-                    }
-                    ui.label(RichText::new("hoặc lấy từ").color(p.sub));
-                    if app.ui_state.browser.is_empty() {
-                        app.ui_state.browser = "edge".into();
-                    }
-                    egui::ComboBox::from_id_salt("acct-browser").selected_text(app.ui_state.browser.clone()).show_ui(ui, |ui| {
-                        for b in ["edge", "chrome", "firefox", "brave", "opera"] {
-                            ui.selectable_value(&mut app.ui_state.browser, b.to_string(), b);
-                        }
-                    });
-                    if ui.add_enabled(!busy, egui::Button::new("Lấy đăng nhập")).clicked() {
-                        app.sign_in(Some(app.ui_state.browser.clone()));
                     }
                     widgets::help(ui, v, help, "account", ACC);
                 });
@@ -707,8 +642,7 @@ pub fn install_update(app: &App) {
 
 pub fn log(app: &mut App, ui: &mut Ui) {
     let v = app.view();
-    widgets::dots(ui, "NHẬT KÝ", 3.2, v.pal.text, false);
-    ui.add_space(10.0);
+    widgets::page_title(ui, &v, "Nhật ký");
     let lines = crate::log::snapshot();
     let n = crate::log::count();
     let stick = n != app.ui_state.log_count;

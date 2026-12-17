@@ -328,10 +328,15 @@ pub fn mood(ui: &mut Ui, v: &View, it: &Item, w: f32, acts: &mut Vec<Action>) {
     }
 }
 
-pub fn section_title(ui: &mut Ui, v: &View, strap: &str, title: &str) -> Response {
-    if !strap.is_empty() {
-        ui.label(egui::RichText::new(strap.to_uppercase()).size(11.5).color(v.pal.sub));
-    }
+/// Plain page heading (one size, no dot-matrix lettering).
+pub fn page_title(ui: &mut Ui, v: &View, text: &str) {
+    ui.add_space(6.0);
+    ui.label(egui::RichText::new(text).font(theme::semi(26.0)).color(v.pal.text));
+    ui.add_space(12.0);
+}
+
+pub fn section_title(ui: &mut Ui, v: &View, _strap: &str, title: &str) -> Response {
+    let _ = v;
     ui.label(egui::RichText::new(title).font(theme::semi(20.0)))
 }
 

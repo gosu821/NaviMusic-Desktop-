@@ -57,8 +57,8 @@ pub fn pal(dark: bool) -> Pal {
 
 pub fn apply(ctx: &egui::Context, p: &Pal) {
     let mut v = if p.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
-    // menus, tooltips and popups stay opaque so they read well over the glass
-    let solid = if p.dark { Color32::from_rgb(0x1A, 0x1A, 0x1A) } else { Color32::WHITE };
+    // menus, tooltips and popups are glass too (slightly denser so text stays readable)
+    let solid = if p.dark { Color32::from_rgba_unmultiplied(0x16, 0x16, 0x16, 215) } else { Color32::from_rgba_unmultiplied(0xFF, 0xFF, 0xFF, 215) };
     v.panel_fill = p.bg;
     v.window_fill = solid;
     v.window_stroke = egui::Stroke::new(1.0, if p.dark { Color32::from_white_alpha(30) } else { Color32::from_black_alpha(30) });

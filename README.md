@@ -40,5 +40,5 @@ Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json` (giữ
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- **v2.2.0** (2026-12-17): giao diện gọn hơn, khung kính nổi toàn app, sidebar đơn giản
+- **v2.3.0** (2026-12-17): Cài đặt và các trang gọn hơn, menu popup cũng là kính
 <!-- CHANGELOG:END -->

@@ -183,9 +183,19 @@ fn main() {
     if !selftest {
         desk.start();
     }
+    // see-through window (acrylic): Windows only; skipped for the self test and when a previous start failed with it
+    let glass = cfg!(windows) && !selftest && std::env::var_os("NAVIMUSIC_NO_GLASS").is_none();
+    navimusic::acrylic::set_on(glass);
+    let mut wgpu_options = eframe::egui_wgpu::WgpuConfiguration::default();
+    if glass && let eframe::egui_wgpu::WgpuSetup::CreateNew(c) = &mut wgpu_options.wgpu_setup {
+        c.instance_descriptor.backends = eframe::wgpu::Backends::DX12;
+        c.instance_descriptor.backend_options.dx12.presentation_system = eframe::wgpu::Dx12SwapchainKind::DxgiFromVisual;
+    }
     let opts = eframe::NativeOptions {
+        wgpu_options,
         viewport: {
             let mut vb = egui::ViewportBuilder::default()
+                .with_transparent(glass)
                 .with_title("NaviMusic Desktop")
                 .with_inner_size([1280.0, 820.0])
                 .with_min_inner_size([960.0, 620.0])
@@ -218,10 +228,25 @@ fn main() {
                     std::mem::forget(t); // lives as long as the app
                 }
                 update_loop(s2, d2, app.quit.clone());
+                if navimusic::acrylic::on()
+                    && let Ok(h) = cc.window_handle()
+                    && let RawWindowHandle::Win32(w) = h.as_raw()
+                {
+                    let how = navimusic::acrylic::apply(w.hwnd.get(), app.dark_mode());
+                    log::add("APP", &format!("Nền kính mờ: {how}"));
+                }
             }
             Ok(Box::new(app))
         }),
     );
+    if glass && r.is_err() {
+        // the see-through window could not start (old graphics driver?): start again without it
+        log::add("APP", "Không mở được cửa sổ kính mờ, mở lại ở chế độ thường");
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = std::process::Command::new(exe).env("NAVIMUSIC_NO_GLASS", "1").spawn();
+        }
+        std::process::exit(0);
+    }
     if !selftest {
         music.save_session();
     }

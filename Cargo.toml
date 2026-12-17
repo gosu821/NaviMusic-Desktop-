@@ -1,6 +1,6 @@
 [package]
 name = "navimusic-desktop"
-version = "2.3.0"
+version = "2.4.0"
 edition = "2024"
 description = "NaviMusic Desktop: YouTube Music player and ESP32 NaviMusic display bridge for Windows"
 publish = false
@@ -55,6 +55,9 @@ windows = { version = "0.62.2", features = [
     "Win32_Media_Audio",
     "Win32_Media_Audio_Endpoints",
     "Win32_Security",
+    "Win32_Graphics_Dwm",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_Controls",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_Variant",

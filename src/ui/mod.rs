@@ -180,6 +180,10 @@ impl App {
     }
 
     /// Read the name and picture of the account again (also tells when the sign-in expired).
+    pub fn dark_mode(&self) -> bool {
+        self.dark
+    }
+
     fn refresh_account(&self) {
         let (api, acct, msg) = (self.music.api.clone(), self.acct.clone(), self.acct_msg.clone());
         std::thread::spawn(move || match api.account_info() {
@@ -639,6 +643,10 @@ fn nav_item(ui: &mut Ui, v: &View, i: &theme::Ic, t: &str, on: bool) -> egui::Re
 }
 
 impl eframe::App for App {
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        if crate::acrylic::on() { [0.0; 4] } else { visuals.panel_fill.to_normalized_gamma_f32() }
+    }
+
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         if self.quit.load(Ordering::Relaxed) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -697,10 +705,14 @@ impl eframe::App for App {
         // glass: blurred cover of the playing song behind see-through panels
         {
             let full = ctx.content_rect();
-            ui.painter().rect_filled(full, 0, p.ink);
+            let see_through = crate::acrylic::on();
+            if !see_through {
+                ui.painter().rect_filled(full, 0, p.ink);
+            }
             let cover = self.music.now().song.map(|s| crate::img::big_thumb(&s.thumb, 120)).unwrap_or_default();
             if let Some(img) = self.img.blurred(&cover) {
-                let tint = if p.dark { Color32::from_gray(150) } else { Color32::from_white_alpha(150) };
+                // over the blurred desktop the cover is only a soft colour wash
+                let tint = if see_through { Color32::from_white_alpha(70) } else if p.dark { Color32::from_gray(150) } else { Color32::from_white_alpha(150) };
                 let uv = widgets::cover_uv(egui::vec2(48.0, 48.0), full.size(), false);
                 img.uv(uv).tint(tint).paint_at(ui, full);
             }

@@ -1,5 +1,6 @@
 //! NaviMusic Desktop library: everything except the program entry.
 pub mod account;
+pub mod acrylic;
 pub mod core;
 pub mod desk;
 pub mod dialog;

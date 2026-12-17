@@ -1,6 +1,6 @@
 [package]
 name = "navimusic-desktop"
-version = "2.1.1"
+version = "2.1.2"
 edition = "2024"
 description = "NaviMusic Desktop: YouTube Music player and ESP32 NaviMusic display bridge for Windows"
 publish = false

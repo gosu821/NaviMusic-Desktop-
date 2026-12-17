@@ -136,6 +136,16 @@ pub fn fonts(ctx: &egui::Context) -> bool {
         f.font_data.insert("segoe-sym".into(), Arc::new(FontData::from_owned(b)));
         f.families.get_mut(&FontFamily::Proportional).unwrap().push("segoe-sym".into());
     }
+    // Chinese / Japanese and Korean song titles (Microsoft YaHei, Malgun Gothic)
+    for (k, n) in [("cjk", "msyh.ttc"), ("kr", "malgun.ttf")] {
+        if let Some(b) = read(n) {
+            f.font_data.insert(k.into(), Arc::new(FontData::from_owned(b)));
+            f.families.get_mut(&FontFamily::Proportional).unwrap().push(k.into());
+            if let Some(fam) = f.families.get_mut(&FontFamily::Name(SEMI.into())) {
+                fam.push(k.into());
+            }
+        }
+    }
     ctx.set_fonts(f);
     have_icons
 }

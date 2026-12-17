@@ -630,7 +630,7 @@ pub fn settings(app: &mut App, ui: &mut Ui) {
 /// Google account: sign in (app window or a browser's sign-in), name, sign out.
 fn account_card(app: &mut App, v: &View, ui: &mut Ui, help: &mut Option<&'static str>) {
     let p = v.pal;
-    const ACC: &str = "Đăng nhập để có trang chủ gợi ý theo gu của bạn, Bài hát đã thích, Danh sách phát, Đã nghe gần đây và nút Thích. Bạn nhập mật khẩu trên trang của Google; app chỉ giữ cookie đăng nhập trên máy này và chỉ gửi cho YouTube.";
+    const ACC: &str = "Đăng nhập bằng Chrome mở một cửa sổ Chrome riêng (không đụng tới Chrome đang dùng), bạn đăng nhập như bình thường, app lấy cookie rồi tự đóng cửa sổ đó. Đăng nhập để có trang chủ gợi ý theo gu của bạn, Bài hát đã thích, Danh sách phát, Đã nghe gần đây và nút Thích. Bạn nhập mật khẩu trên trang của Google; app chỉ giữ cookie đăng nhập trên máy này và chỉ gửi cho YouTube.";
     card(ui, v, "TÀI KHOẢN YOUTUBE MUSIC", |ui| {
         let a = app.acct.lock().clone();
         let busy = app.acct_busy.load(Ordering::Relaxed);
@@ -651,7 +651,10 @@ fn account_card(app: &mut App, v: &View, ui: &mut Ui, help: &mut Option<&'static
             }
             None => {
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(!busy, egui::Button::new(RichText::new("Đăng nhập Google").font(theme::semi(13.5)))).clicked() {
+                    if ui.add_enabled(!busy, egui::Button::new(RichText::new("Đăng nhập bằng Chrome").font(theme::semi(13.5)))).clicked() {
+                        app.sign_in(Some("@chrome".into()));
+                    }
+                    if ui.add_enabled(!busy, egui::Button::new("Cửa sổ của app")).clicked() {
                         app.sign_in(None);
                     }
                     ui.label(RichText::new("hoặc lấy từ").color(p.sub));

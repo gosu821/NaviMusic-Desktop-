@@ -128,6 +128,98 @@ pub fn sign_in_window() -> Result<String, String> {
     }
 }
 
+/// Chrome or Edge of this computer (a real browser: Google accepts passkeys and phone prompts there).
+fn find_browser() -> Option<(PathBuf, &'static str)> {
+    let env = |k: &str| std::env::var(k).ok().map(PathBuf::from);
+    let mut c: Vec<(PathBuf, &str)> = vec![];
+    for root in [env("PROGRAMFILES"), env("PROGRAMFILES(X86)"), env("LOCALAPPDATA")].into_iter().flatten() {
+        c.push((root.join("Google/Chrome/Application/chrome.exe"), "Chrome"));
+    }
+    for root in [env("PROGRAMFILES(X86)"), env("PROGRAMFILES")].into_iter().flatten() {
+        c.push((root.join("Microsoft/Edge/Application/msedge.exe"), "Edge"));
+    }
+    c.into_iter().find(|(p, _)| p.exists())
+}
+
+/// Cookies of youtube.com from a DevTools Storage.getCookies reply.
+pub fn cookies_from_devtools(v: &serde_json::Value) -> String {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = vec![];
+    for c in v.pointer("/result/cookies").and_then(|x| x.as_array()).into_iter().flatten() {
+        let (d, n, val) = (c["domain"].as_str().unwrap_or(""), c["name"].as_str().unwrap_or(""), c["value"].as_str().unwrap_or(""));
+        if d.trim_start_matches('.').ends_with("youtube.com") && !n.is_empty() && seen.insert(n.to_string()) {
+            out.push(format!("{n}={val}"));
+        }
+    }
+    out.join("; ")
+}
+
+/// Sign in with a normal Chrome / Edge window that has its own profile folder (so the user's own
+/// browser can stay open). The app reads the cookies through the browser's DevTools port, then closes it.
+pub fn sign_in_browser() -> Result<String, String> {
+    let (exe, name) = find_browser().ok_or("không thấy Chrome hoặc Edge trên máy này")?;
+    let dir = crate::settings::dir().join("browser-profile");
+    let _ = std::fs::create_dir_all(&dir);
+    let _ = std::fs::remove_file(dir.join("DevToolsActivePort"));
+    let mut ch = std::process::Command::new(&exe)
+        .arg(format!("--user-data-dir={}", dir.display()))
+        .args(["--remote-debugging-port=0", "--remote-allow-origins=*", "--no-first-run", "--no-default-browser-check", "--new-window"])
+        .arg("https://accounts.google.com/ServiceLogin?ltmpl=music&service=youtube&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26next%3Dhttps%253A%252F%252Fmusic.youtube.com%252F")
+        .spawn()
+        .map_err(|e| format!("không mở được {name}: {e}"))?;
+    // DevToolsActivePort: line 1 = port
+    let start = std::time::Instant::now();
+    let port: u16 = loop {
+        if let Some(p) = std::fs::read_to_string(dir.join("DevToolsActivePort")).ok().and_then(|t| t.lines().next().and_then(|l| l.trim().parse().ok())) {
+            break p;
+        }
+        if start.elapsed().as_secs() > 25 {
+            let _ = ch.kill();
+            return Err(format!("{name} không mở cổng điều khiển"));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(300));
+    };
+    let http = reqwest::blocking::Client::builder().no_proxy().timeout(std::time::Duration::from_secs(5)).build().map_err(|e| e.to_string())?;
+    let ver: serde_json::Value = http.get(format!("http://127.0.0.1:{port}/json/version")).send().and_then(|r| r.json()).map_err(|e| format!("không nối được {name}: {e}"))?;
+    let ws = ver["webSocketDebuggerUrl"].as_str().ok_or("không có địa chỉ điều khiển")?.to_string();
+    let (mut sock, _) = tungstenite::connect(ws.as_str()).map_err(|e| format!("không nối được {name}: {e}"))?;
+    // wait for the user: poll the cookies every 2 s, up to 10 minutes
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(600);
+    let mut id = 0;
+    loop {
+        if std::time::Instant::now() > end {
+            let _ = ch.kill();
+            return Err("hết thời gian chờ đăng nhập".into());
+        }
+        id += 1;
+        let req = serde_json::json!({ "id": id, "method": "Storage.getCookies" }).to_string();
+        if sock.send(tungstenite::Message::text(req)).is_err() {
+            return Err(format!("{name} đã đóng, chưa đăng nhập xong"));
+        }
+        let reply = loop {
+            match sock.read() {
+                Ok(tungstenite::Message::Text(t)) => {
+                    if let Ok(v) = serde_json::from_str::<serde_json::Value>(t.as_str())
+                        && v["id"] == id
+                    {
+                        break v;
+                    }
+                }
+                Ok(_) => {}
+                Err(_) => return Err(format!("{name} đã đóng, chưa đăng nhập xong")),
+            }
+        };
+        let c = cookies_from_devtools(&reply);
+        if sapisid(&c).is_some() {
+            let _ = sock.send(tungstenite::Message::text(serde_json::json!({ "id": 99999, "method": "Browser.close" }).to_string()));
+            let _ = sock.close(None);
+            let _ = ch.wait();
+            return Ok(c);
+        }
+        std::thread::sleep(std::time::Duration::from_secs(2));
+    }
+}
+
 /// Copy the YouTube sign-in of a browser on this computer (yt-dlp reads its cookies).
 pub fn from_browser(tools: &crate::player::resolve::Tools, http: &reqwest::blocking::Client, browser: &str) -> Result<String, String> {
     if !tools.ready() {
@@ -199,6 +291,8 @@ mod tests {
         assert_eq!(from_netscape(&n), "PREF=a; SAPISID=abc/def; __Secure-3PAPISID=zzz");
         let jar = "# Netscape\n#HttpOnly_.youtube.com\tTRUE\t/\tTRUE\t0\tSID\tx\n.google.com\tTRUE\t/\tTRUE\t0\tNID\ty\n";
         assert_eq!(from_netscape(jar), "SID=x");
+        let dt = serde_json::json!({"result":{"cookies":[{"domain":".youtube.com","name":"SAPISID","value":"k"},{"domain":".google.com","name":"NID","value":"n"},{"domain":"music.youtube.com","name":"YSC","value":"y"},{"domain":".youtube.com","name":"SAPISID","value":"dup"}]}});
+        assert_eq!(cookies_from_devtools(&dt), "SAPISID=k; YSC=y");
         assert!(browser_error("chrome", "ERROR: Could not copy Chrome cookie database. See x").contains("Đăng nhập Google"));
         assert!(browser_error("firefox", "ERROR: Could not copy Firefox cookie database").contains("Đóng hẳn firefox"));
         assert!(browser_error("edge", "").contains("chưa đăng nhập"));

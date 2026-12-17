@@ -205,12 +205,14 @@ impl App {
             return;
         }
         let (api, tools, acct, msg, busy, reset) = (self.music.api.clone(), self.music.tools.clone(), self.acct.clone(), self.acct_msg.clone(), self.acct_busy.clone(), self.reset.clone());
-        *msg.lock() = match &browser {
+        *msg.lock() = match browser.as_deref() {
+            Some("@chrome") => "Đăng nhập trong cửa sổ Chrome vừa mở. Xong thì cửa sổ tự đóng.".into(),
             Some(b) => format!("Đang đọc đăng nhập YouTube của {b}…"),
             None => "Đăng nhập trong cửa sổ vừa mở…".into(),
         };
         std::thread::spawn(move || {
-            let got = match &browser {
+            let got = match browser.as_deref() {
+                Some("@chrome") => account::sign_in_browser(),
                 Some(b) => account::from_browser(&tools, api.http(), b),
                 None => account::sign_in_window(),
             };

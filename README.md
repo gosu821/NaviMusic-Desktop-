@@ -40,5 +40,5 @@ Cài đặt và token lưu ở `%APPDATA%\NaviMusicDesktop\settings.json` (giữ
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- **v2.0.1** (2026-12-17): tra lời tốt hơn cho tiêu đề có hậu tố | kênh | lyrics
+- **v2.1.0** (2026-12-17): đăng nhập Google, thư viện, nút thích, giao diện kính, tự phóng to, khung gợi ý tìm kiếm
 <!-- CHANGELOG:END -->

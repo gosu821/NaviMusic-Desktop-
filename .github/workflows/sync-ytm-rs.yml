@@ -1,0 +1,87 @@
+name: Theo ytm-rs nightly
+
+# Every 3 hours: when ytm-rs (grapedjuice/ytm-rs) has published a newer nightly (tag v*-nightly.*),
+# merge it into main, bump the patch version, push, then start the build, which releases it.
+# The laptop app sees that release like any other update.
+# A merge that touches the NaviMusic changes in the same place stops here: nothing is pushed.
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: sync-ytm-rs
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Newest ytm-rs nightly
+        id: up
+        run: |
+          git remote add ytmrs https://github.com/grapedjuice/ytm-rs.git
+          TAG=$(git ls-remote --tags --refs ytmrs 'v*-nightly.*' | sed 's#.*refs/tags/##' | sort -V | tail -1)
+          [ -n "$TAG" ] || { echo "Khong thay ban nightly"; exit 1; }
+          git fetch -q ytmrs "refs/tags/$TAG:refs/tags/$TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor "$TAG^{commit}" HEAD; then
+            echo "Da co $TAG"
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Ban moi: $TAG"
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Merge
+        if: steps.up.outputs.new == 'true'
+        run: |
+          TAG=${{ steps.up.outputs.tag }}
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git merge --no-ff --no-commit "$TAG^{commit}"; then
+            # Files NaviMusic removed or keeps its own copy of: keep NaviMusic's.
+            for f in $(git diff --name-only --diff-filter=U); do
+              case "$f" in
+                README.md|AGENTS.md|CONTRIBUTING.md|.github/*)
+                  if git cat-file -e "HEAD:$f" 2>/dev/null; then git checkout --ours -- "$f"; git add -- "$f"; else git rm -q -f -- "$f"; fi ;;
+              esac
+            done
+            # Cargo.toml: when only the version line clashes, NaviMusic's stays.
+            if git diff --name-only --diff-filter=U | grep -qx Cargo.toml; then
+              python3 .github/scripts/resolve_version.py Cargo.toml && git add Cargo.toml
+            fi
+            # Cargo.lock: ytm-rs's, then cargo adds NaviMusic's dependencies back below.
+            if git diff --name-only --diff-filter=U | grep -qx Cargo.lock; then
+              git checkout --theirs -- Cargo.lock && git add Cargo.lock
+            fi
+            if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
+              echo "::error::Xung dot can sua tay:"; git diff --name-only --diff-filter=U; exit 1
+            fi
+          fi
+          # Added by ytm-rs under .github: not used here.
+          git diff --cached --name-only --diff-filter=A -- .github | grep -v '^.github/workflows/\(build\|readme\|sync-ytm-rs\).yml$' | grep -v '^.github/scripts/\(update_readme\|resolve_version\).py$' | xargs -r git rm -q -f -- || true
+          # ytm-rs's own workflows never run here.
+          for f in pages pr-labels release tests; do git rm -q --ignore-unmatch -- ".github/workflows/$f.yml"; done
+          # NaviMusic version: next patch (ytm-rs's version line stays NaviMusic's).
+          VER=$(git show HEAD:Cargo.toml | sed -n 's/^version = "\(.*\)"/\1/p' | head -1)
+          NEW=$(echo "$VER" | awk -F. '{print $1"."$2"."$3+1}')
+          sed -i "0,/^version = \".*\"/s//version = \"$NEW\"/" Cargo.toml
+          echo "NEW=$NEW" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.up.outputs.new == 'true'
+      - name: Update Cargo.lock
+        if: steps.up.outputs.new == 'true'
+        run: |
+          cargo update -w
+          git add -A
+          git commit -q -m "v$NEW: theo ytm-rs ${{ steps.up.outputs.tag }}"
+          git push origin HEAD:main
+      - name: Build and release
+        if: steps.up.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref main

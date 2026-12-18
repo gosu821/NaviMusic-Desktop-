@@ -45,6 +45,7 @@ mod settings_file;
 mod seek_wheel;
 mod shell;
 mod shuffle;
+mod sing;
 mod titlebar;
 mod volume_wheel;
 pub use titlebar::{custom as custom_titlebar, init as init_titlebar, inset as titlebar_inset, set_hwnd as set_titlebar_hwnd};
@@ -401,6 +402,9 @@ enum Dialog {
     ConfirmDeleteUpload { entity: String, title: String },
     /// Clearing the cache (Settings › Storage), asked about first.
     ConfirmClearCache,
+    /// Adding one of the user's own audio sources (Settings › Playback › Sources), each
+    /// asked about first.
+    ConfirmSource(crate::sources::UserSource),
     /// An add YouTube Music refused, as some of `tracks` are in the playlist already:
     /// add them anyway, skip those, or not. `duplicates` names them, by title, when known.
     ConfirmAddDuplicates { playlist_id: String, playlist_title: String, tracks: Vec<Track>, duplicates: Vec<String> },
@@ -511,6 +515,8 @@ pub struct Channels {
 /// Settings › Network's connection test: not run (`None`), running (`Some(None)`), or
 /// its answer (works, message).
 type ProxyTest = Option<Option<(bool, String)>>;
+/// A check of a source's address: `Some(None)` while it runs, then what it found.
+type SourceCheck = Option<Option<Result<crate::sources::UserSource, crate::sources::AddError>>>;
 type PickedCover = (String, anyhow::Result<Vec<u8>>);
 
 pub struct App {
@@ -963,6 +969,8 @@ pub struct App {
     /// for every song. Its room is saved, as a taste.
     reverb: u8,
     reverb_room: crate::audio::reverb::RoomSize,
+    /// Sing's vocal level, in percent: how much of the singer is kept while Sing is on.
+    sing_level: u8,
     /// The next song starts because this one is ending: crossfade into it.
     handoff: bool,
     /// The sleep timer, when it's set (not saved).
@@ -1110,6 +1118,11 @@ pub struct App {
     proxy_url: String,
     proxy_error: Option<String>,
     proxy_test: Arc<std::sync::Mutex<ProxyTest>>,
+    /// Settings › Playback › Sources: the address being typed, the check of it, and what
+    /// there is to say of the last change (an error when `false`).
+    source_url: String,
+    source_check: Arc<std::sync::Mutex<SourceCheck>>,
+    source_note: Option<(bool, String)>,
     /// Close and start again (the proxy changed).
     restart_app: bool,
     /// The media controls' cover as a local file (video id, `file://` path), fetched
@@ -1281,6 +1294,8 @@ impl App {
         theme::set_lyric_font_choice(&get("lyric_font").unwrap_or_default());
         let discord_enabled = get("discord_enabled").is_none_or(|v| v == "1");
         let remote_enabled = get("remote_enabled").is_some_and(|v| v == "1");
+        let sing_on = get("sing_on").is_some_and(|v| v == "1");
+        let sing_model = get("sing_model");
         let app_icon = crate::appicon::load(backend.data_dir());
         let offline_playlist_scope = backend.playlist_cache_scope();
         let offline_playlists = offline_playlists::Snapshots::load(backend.data_dir(), offline_playlist_scope.as_ref());
@@ -1300,6 +1315,7 @@ impl App {
         );
         crate::downloads::set_per_artist(get("download_folder_per_artist").is_some_and(|v| v == "1"));
         crate::downloads::set_cleanup(get("kept_cleanup").is_some_and(|v| v == "1"));
+        crate::sources::set_downloads(get("sources_downloads").is_some_and(|v| v == "1"));
         crate::lastfm::init(backend.data_dir());
         let logged_in = backend.is_logged_in();
         saved::reset(logged_in);
@@ -1585,6 +1601,9 @@ impl App {
             },
             proxy_error: None,
             proxy_test: Default::default(),
+            source_url: String::new(),
+            source_check: Default::default(),
+            source_note: None,
             restart_app: false,
             media_cover: Default::default(),
             radio_pending: None,
@@ -1651,6 +1670,7 @@ impl App {
             transpose: 0,
             reverb: 0,
             reverb_room: get("reverb_room").map(|v| crate::audio::reverb::RoomSize::from_key(&v)).unwrap_or_default(),
+            sing_level: get("sing_level").and_then(|v| v.parse::<u8>().ok()).unwrap_or(sing::DEFAULT_LEVEL).min(100),
             segments: None,
             heatmaps: HashMap::new(),
             segment_skipped: None,
@@ -1840,6 +1860,14 @@ impl App {
             app.queue_open = true;
         }
         jam::dev_hooks(&mut app);
+        // Sing as it was left; its worker only starts with the first song that needs it.
+        crate::sing::set_level(app.sing_level as f32 / 100.0);
+        if let Some(m) = &sing_model {
+            crate::sing::set_model(m);
+        }
+        if sing_on && crate::sing::install::installed() {
+            crate::sing::set_on(true);
+        }
         app.audio.set_normalize(app.normalize);
         app.set_gapless();
         app.audio.set_spectrum(false);
@@ -2232,11 +2260,7 @@ impl App {
         let secs = track
             .duration
             .or_else(|| self.audio.status.duration().map(|d| d.as_secs() as u32).filter(|&s| s > 0));
-        let duration = match secs {
-            Some(s) if s >= 3600 => format!("{}:{:02}:{:02}", s / 3600, (s % 3600) / 60, s % 60),
-            Some(s) => format!("{}:{:02}", s / 60, s % 60),
-            None => String::new(),
-        };
+        let duration = secs.map(fmt_time).unwrap_or_default();
         // A day at most: no song is longer, and it keeps the milliseconds in range.
         let track_duration_ms = secs.map_or(0, |s| s.min(86_400) as i32 * 1000);
         self.dialog = Some(Dialog::ManualLyrics(dialogs::ManualLyrics {
@@ -3291,6 +3315,7 @@ impl App {
         storage.set_string("download_lyrics", crate::downloads::file_lyrics().key().to_owned());
         storage.set_string("download_format", crate::downloads::format().key().to_owned());
         storage.set_string("download_opus_only", b(crate::downloads::opus_only()));
+        storage.set_string("sources_downloads", b(crate::sources::downloads()));
         storage.set_string("output_device", self.destination.key());
         storage.set_string("output_device_name", self.destination_name.clone());
         let (pa, pa_name) = self.pinned_a.clone().unzip();
@@ -3398,6 +3423,9 @@ impl App {
         storage.set_string("tempo", b(self.tempo_on));
         storage.set_string("keep_pitch", b(self.keep_pitch));
         storage.set_string("reverb_room", self.reverb_room.key().to_owned());
+        storage.set_string("sing_level", self.sing_level.to_string());
+        storage.set_string("sing_on", b(crate::sing::on()));
+        storage.set_string("sing_model", crate::sing::current_model().id.to_owned());
         storage.set_string("show_roman", b(self.show_roman));
         storage.set_string("roman_only", b(self.roman_only));
         storage.set_string("show_trans", b(self.show_trans));
@@ -3544,6 +3572,9 @@ struct Session {
     /// The list the queue was started from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     list: Option<queue::QueueList>,
+    /// Title of that list, so "Playing from" still has a name before it's opened again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    source_title: Option<String>,
 }
 
 /// When the sleep timer pauses: at a moment (the audio thread pauses then, see
@@ -3714,7 +3745,11 @@ fn updatable() -> bool {
 }
 
 pub fn fmt_time(secs: u32) -> String {
-    format!("{}:{:02}", secs / 60, secs % 60)
+    if secs >= 3600 {
+        format!("{}:{:02}:{:02}", secs / 3600, (secs % 3600) / 60, secs % 60)
+    } else {
+        format!("{}:{:02}", secs / 60, secs % 60)
+    }
 }
 
 /// The time still to go ("-0:51"), with `left` and a length to count down from. Whole
@@ -3823,7 +3858,19 @@ mod toast_tests {
 
 #[cfg(test)]
 mod time_tests {
-    use super::{fmt_end, fmt_running};
+    use super::{fmt_end, fmt_running, fmt_time};
+
+    #[test]
+    fn hours_are_shown_from_sixty_minutes_up() {
+        assert_eq!(fmt_time(0), "0:00");
+        assert_eq!(fmt_time(3599), "59:59");
+        assert_eq!(fmt_time(3600), "1:00:00");
+        assert_eq!(fmt_time(3725), "1:02:05");
+        assert_eq!(fmt_time(5160), "1:26:00");
+        assert_eq!(fmt_time(36_000), "10:00:00");
+        assert_eq!(fmt_running(3665.0, 5160.0, false), "1:01:05 / 1:26:00");
+        assert_eq!(fmt_running(3665.0, 5160.0, true), "-24:55 / 1:26:00");
+    }
 
     #[test]
     fn the_time_left_adds_up_to_the_length() {
@@ -3831,7 +3878,7 @@ mod time_tests {
         assert_eq!(fmt_end(36.7, 87.9, false), "1:28");
         assert_eq!(fmt_end(36.7, 87.9, true), "-0:52");
         assert_eq!(fmt_end(0.0, 369.6, false), "6:10");
-        assert_eq!(fmt_end(0.0, 3725.0, true), "-62:05");
+        assert_eq!(fmt_end(0.0, 3725.0, true), "-1:02:05");
         // At the very end, and a position a hair past it.
         assert_eq!(fmt_end(87.9, 87.9, true), "-0:00");
         assert_eq!(fmt_end(90.0, 87.9, true), "-0:00");
@@ -3889,7 +3936,7 @@ mod session_tests {
         // A song (or a session without a song version) saves as before, so an older
         // version, or a jam guest on one, reads it too.
         let saved = serde_json::to_string(&s).unwrap();
-        assert!(!saved.contains("music_video") && !saved.contains("explicit") && !saved.contains("playing_as"), "{saved}");
+        assert!(!saved.contains("music_video") && !saved.contains("explicit") && !saved.contains("playing_as") && !saved.contains("source_title"), "{saved}");
         let video = Track { music_video: true, explicit: true, ..s.queue[0].clone() };
         let back: Track = serde_json::from_str(&serde_json::to_string(&video).unwrap()).unwrap();
         assert!(back.music_video && back.explicit);

@@ -1,6 +1,8 @@
 """Settle the merge conflicts that have one safe answer, in files merged with diff3 markers:
 - both sides only added lines where there were none: keep both (NaviMusic's, then ytm-rs's);
-- only the package version line differs: keep NaviMusic's.
+- only the package version line differs: keep NaviMusic's;
+- one line NaviMusic renamed (its brand name, not in the base) that ytm-rs also changed
+  (e.g. its own rebrand): keep NaviMusic's.
 Exits 1 and leaves the file as it was if any other conflict remains."""
 import re
 import sys
@@ -22,6 +24,8 @@ def settle(path):
         if not lines(base):
             return ours + theirs
         if all(re.fullmatch(r'version = "[^"]*"', l.strip()) for l in lines(ours) + lines(base) + lines(theirs)):
+            return ours
+        if len(lines(ours)) == 1 and len(lines(base)) == 1 and "NaviMusic" in ours and "NaviMusic" not in base:
             return ours
         ok = False
         return m.group(0)

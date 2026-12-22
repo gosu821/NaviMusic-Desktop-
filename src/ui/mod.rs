@@ -56,6 +56,7 @@ pub use titlebar::set_view as set_titlebar_view;
 mod transfer;
 mod recognize;
 mod hook_preview;
+mod song_sound;
 mod undo;
 mod vector;
 mod wheel;
@@ -992,6 +993,9 @@ pub struct App {
     /// for every song. Its room is saved, as a taste.
     reverb: u8,
     reverb_room: crate::audio::reverb::RoomSize,
+    /// Songs with a sound of their own. While one plays, the equalizer and the speed's
+    /// fields above are that song's, and the usual ones wait in here.
+    song_sound: song_sound::SongSound,
     /// Sing's vocal level, in percent: how much of the singer is kept while Sing is on.
     sing_level: u8,
     /// The next song starts because this one is ending: crossfade into it.
@@ -1405,6 +1409,7 @@ impl App {
         let hotkeys = hotkeys::State::new(backend.data_dir());
         let (pinned_a, pinned_b) = distinct_pins(pinned(get("pinned_a"), get("pinned_a_name")), pinned(get("pinned_b"), get("pinned_b_name")));
         let mut app = Self {
+            song_sound: song_sound::SongSound::load(backend.data_dir()),
             backend,
             audio,
             ch,
@@ -2748,6 +2753,7 @@ impl eframe::App for App {
         }
         self.sync_remote(ctx);
         self.sync_speaker_search(ctx);
+        self.sync_song_sound();
         self.sync_tempo();
         self.sync_discord(ctx);
         self.sync_song_notification(ctx);
@@ -2988,6 +2994,8 @@ impl eframe::App for App {
             titlebar::drag_area_over_search(ui, egui::Rect::from_min_size(screen.min, egui::vec2(screen.width(), titlebar::HEIGHT)), "main");
         }
         let mut floating_slot = None;
+        // What of the queue drawer is below the Settings sheet's region.
+        let mut queue_foot = None;
         // While now playing is up or on its way, it's one sheet over the whole window, the
         // part under the player bar included. The bar then goes on a layer of its own, kept
         // just above it, so the sheet slides up behind the bar instead of over it.
@@ -3095,19 +3103,6 @@ impl eframe::App for App {
             } else {
                 shell::sidebar_resize_settle(self, &ctx);
             }
-            if beside_bar {
-                let [x, y] = look.chrome.bar_margin;
-                let r = egui::Panel::bottom("player").resizable(false)
-                    .exact_size(self.bar_height())
-                    .frame(egui::Frame::new().inner_margin(egui::Margin { left: x as i8, right: x as i8, top: 0, bottom: y as i8 }))
-                    .show_separator_line(false)
-                    .show(ui, |ui| ui.max_rect())
-                    .inner;
-                // Now playing covers the sidebar: as it opens, the bar goes where it is without one.
-                let slot = r.with_min_x(r.left() - side.response.rect.width());
-                floating_slot = Some(shell::floating_rect_beside(look, slot, r.left()).lerp_towards(&shell::floating_rect(look, slot), np));
-                side_foot = Some(side.response.rect.with_min_y(screen.bottom() - self.bar_height()));
-            }
             let q = theme::anim_bool(&ctx, "queue-drawer", self.queue_open && !self.np_open, 0.25).min(1.0);
             if q > 0.01 && screen.width() < 1000.0 {
                 // No room to give it without crushing the page: it floats over that instead,
@@ -3137,6 +3132,24 @@ impl eframe::App for App {
                 if q >= 1.0 {
                     shell::queue_resize_handle(self, &ctx, panel.response.rect, room);
                 }
+                if beside_bar {
+                    queue_foot = Some(panel.response.rect.with_min_y(screen.bottom() - self.bar_height()));
+                }
+            }
+            // After Up next, so a full-height drawer reaches the window's bottom beside the
+            // floating player bar instead of stopping above it (#1217).
+            if beside_bar {
+                let [x, y] = look.chrome.bar_margin;
+                let r = egui::Panel::bottom("player").resizable(false)
+                    .exact_size(self.bar_height())
+                    .frame(egui::Frame::new().inner_margin(egui::Margin { left: x as i8, right: x as i8, top: 0, bottom: y as i8 }))
+                    .show_separator_line(false)
+                    .show(ui, |ui| ui.max_rect())
+                    .inner;
+                // Now playing covers the sidebar: as it opens, the bar goes where it is without one.
+                let slot = r.with_min_x(r.left() - side.response.rect.width());
+                floating_slot = Some(shell::floating_rect_beside(look, slot, r.left()).lerp_towards(&shell::floating_rect(look, slot), np));
+                side_foot = Some(side.response.rect.with_min_y(screen.bottom() - self.bar_height()));
             }
             let sheet = app_style.sheet.map_or((Color32::TRANSPARENT, 0), |[a, r]| (theme::glass(a), r as u8));
             let _content = egui::CentralPanel::default()
@@ -3207,6 +3220,14 @@ impl eframe::App for App {
         // A click on the sidebar closes it all the way down, beside the bar too.
         if let Some(r) = side_foot.filter(|_| self.settings_open) {
             let area = egui::Area::new(egui::Id::unique("settings-side-foot")).order(egui::Order::Middle).fixed_pos(r.min).constrain(false);
+            ctx.move_to_top(area.layer());
+            if area.show(&ctx, |ui| ui.allocate_rect(r, egui::Sense::click()).clicked()).inner {
+                self.settings_open = false;
+            }
+        }
+        // And a click on the drawer beside the bar closes Settings too.
+        if let Some(r) = queue_foot.filter(|_| self.settings_open) {
+            let area = egui::Area::new(egui::Id::unique("settings-queue-foot")).order(egui::Order::Middle).fixed_pos(r.min).constrain(false);
             ctx.move_to_top(area.layer());
             if area.show(&ctx, |ui| ui.allocate_rect(r, egui::Sense::click()).clicked()).inner {
                 self.settings_open = false;
@@ -3532,15 +3553,17 @@ impl App {
         storage.set_string("crossfade_secs", self.crossfade_secs.to_string());
         storage.set_string("crossfade_style", self.crossfade_style.key().to_owned());
         storage.set_string("crossfade_skips", b(self.crossfade_skips));
-        storage.set_string("eq", b(self.eq_on));
-        storage.set_string("eq_gains", self.eq_gains.map(|g| g.to_string()).join(","));
+        // Not a remembered song's, when one is playing.
+        let usual = self.usual_sound();
+        storage.set_string("eq", b(usual.eq.on));
+        storage.set_string("eq_gains", usual.eq.gains.map(|g| g.to_string()).join(","));
         storage.set_string("eq_no_clip", b(self.eq_no_clip));
         storage.set_string("crossfeed", self.stereo.crossfeed.key().to_owned());
         storage.set_string("mono", b(self.stereo.mono));
         storage.set_string("balance", self.stereo.balance.to_string());
         storage.set_string("tempo", b(self.tempo_on));
-        storage.set_string("keep_pitch", b(self.keep_pitch));
-        storage.set_string("reverb_room", self.reverb_room.key().to_owned());
+        storage.set_string("keep_pitch", b(usual.tempo.keep_pitch));
+        storage.set_string("reverb_room", usual.tempo.room.key().to_owned());
         storage.set_string("sing_level", self.sing_level.to_string());
         storage.set_string("sing_on", b(crate::sing::on()));
         storage.set_string("sing_model", crate::sing::current_model().id.to_owned());
@@ -3561,6 +3584,7 @@ impl App {
             storage.set_string(SESSION_KEY, s);
         }
         if !test_run {
+            self.song_sound.save();
             self.note_where_left();
             storage.set_string("resume_points", serde_json::to_string(&self.resume).unwrap_or_default());
             storage.set_string("playlist_left_at", serde_json::to_string(&self.left_lists).unwrap_or_default());
@@ -3727,6 +3751,8 @@ struct StagedNext {
     want_song: bool,
     track: Track,
     song: Option<Track>,
+    /// Its own, kept up to date until it plays (`sync_staged`).
+    speed: Arc<crate::audio::tempo::Speed>,
 }
 
 /// A restored window size can exceed the monitor (e.g. saved after maximizing),

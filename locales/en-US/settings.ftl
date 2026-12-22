@@ -56,6 +56,8 @@ settings-no-channel = { $name } (No channel)
 settings-another-channel = Another channel
 settings-channel-not-during-transfer = Not while a transfer runs
 settings-switching = Switching…
+settings-music-premium = My account has YouTube Music Premium
+settings-music-premium-desc = Turn on if songs are slow to start while signed in with Music Premium. They start through the faster built-in player, and if YouTube refuses one, it plays the usual way.
 
 ## Playback
 
@@ -227,6 +229,8 @@ settings-source-no-search = That source can't look up songs, so it can't be used
 settings-source-declined = This source doesn't accept requests from Aeri.
 settings-source-already-added = That source is already in your list.
 settings-source-save-failed = Couldn't save your sources: { $error }
+# Under a source in the list, when its Test found that it works.
+settings-source-answered = This source answered.
 
 ## Music videos
 

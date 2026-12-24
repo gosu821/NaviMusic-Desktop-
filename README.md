@@ -33,5 +33,5 @@ Từ bản 3.0, phần nghe nhạc là **[ytm-rs](https://github.com/grapedjuice
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- **v3.0.6** (2026-12-18): theo ytm-rs v0.4.3-nightly.20261218
+- **v3.0.10** (2026-12-22): theo ytm-rs v0.5.1-nightly.20261222
 <!-- CHANGELOG:END -->

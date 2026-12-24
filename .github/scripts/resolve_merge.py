@@ -2,7 +2,9 @@
 - both sides only added lines where there were none: keep both (NaviMusic's, then ytm-rs's);
 - only the package version line differs: keep NaviMusic's;
 - one line NaviMusic renamed (its brand name, not in the base) that ytm-rs also changed
-  (e.g. its own rebrand): keep NaviMusic's.
+  (e.g. its own rebrand): keep NaviMusic's;
+- one line where NaviMusic only inserted a `crate::nav::` switch and ytm-rs changed a later
+  part of it: ytm-rs's line with the switch inserted at the same place.
 Exits 1 and leaves the file as it was if any other conflict remains."""
 import re
 import sys
@@ -12,6 +14,17 @@ pat = re.compile(r"<<<<<<< [^\n]*\n(.*?)\|\|\|\|\|\|\| [^\n]*\n(.*?)=======\n(.*
 
 def lines(s):
     return [l for l in s.splitlines() if l.strip()]
+
+
+def reinsert(ours, base, theirs):
+    """theirs with NaviMusic's single insertion into base applied to it, or None."""
+    i = 0
+    while i < len(base) and ours[i : i + 1] == base[i]:
+        i += 1
+    ins = ours[i : i + len(ours) - len(base)]
+    if "crate::nav::" not in ins or ours != base[:i] + ins + base[i:]:
+        return None
+    return theirs[:i] + ins + theirs[i:] if theirs[: i + 1] == base[: i + 1] else None
 
 
 def settle(path):
@@ -27,6 +40,10 @@ def settle(path):
             return ours
         if len(lines(ours)) == 1 and len(lines(base)) == 1 and "NaviMusic" in ours and "NaviMusic" not in base:
             return ours
+        if len(lines(ours)) == 1 and len(lines(base)) == 1 and len(lines(theirs)) == 1:
+            merged = reinsert(ours, base, theirs)
+            if merged is not None:
+                return merged
         ok = False
         return m.group(0)
 

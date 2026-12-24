@@ -9,15 +9,24 @@ on:
   schedule:
     - cron: "17 */3 * * *"
   workflow_dispatch:
+    inputs:
+      test_report:
+        description: Tạo một issue thử để kiểm tra mail báo lỗi
+        type: boolean
+        default: false
 permissions:
   contents: write
   actions: write
+  issues: write
+  checks: read
 concurrency:
   group: sync-ytm-rs
   cancel-in-progress: false
 jobs:
   sync:
     runs-on: ubuntu-latest
+    outputs:
+      fallback: ${{ env.FALLBACK }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,6 +53,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config merge.conflictstyle diff3
+          echo "SYNC-TAG $TAG"
           if ! git merge --no-ff --no-commit "$TAG^{commit}"; then
             # Files NaviMusic removed or keeps its own copy of: keep NaviMusic's.
             for f in $(git diff --name-only --diff-filter=U); do
@@ -60,6 +70,12 @@ jobs:
             for f in $(git diff --name-only --diff-filter=U); do
               if python3 .github/scripts/resolve_merge.py "$f"; then git add -- "$f"; fi
             done
+            # Kept in the log for the report (report.py).
+            echo "=== XUNG DOT"
+            git diff --name-only --diff-filter=U | while read -r f; do
+              echo "--- $f"; awk '/^<<<<<<< /{p=1} p{print FNR": "$0} /^>>>>>>> /{p=0}' "$f" 2>/dev/null | head -80
+            done
+            echo "=== HET XUNG DOT"
             # Last resort, no human needed: keep NaviMusic's side of what is left, and
             # release only if the result builds and passes the tests (next steps).
             for f in $(git diff --name-only --diff-filter=U); do
@@ -75,7 +91,7 @@ jobs:
             fi
           fi
           # Added by ytm-rs under .github: not used here.
-          git diff --cached --name-only --diff-filter=A -- .github | grep -v '^.github/workflows/\(build\|readme\|sync-ytm-rs\).yml$' | grep -v '^.github/scripts/\(update_readme\|resolve_merge\).py$' | xargs -r git rm -q -f -- || true
+          git diff --cached --name-only --diff-filter=A -- .github | grep -v '^.github/workflows/\(build\|readme\|sync-ytm-rs\).yml$' | grep -v '^.github/scripts/\(update_readme\|resolve_merge\|report\).py$' | xargs -r git rm -q -f -- || true
           # ytm-rs's own workflows never run here.
           for f in pages pr-labels release tests; do git rm -q --ignore-unmatch -- ".github/workflows/$f.yml"; done
           # NaviMusic version: next patch (ytm-rs's version line stays NaviMusic's).
@@ -109,3 +125,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run build.yml --ref main
+  # Issue (and so an email) when the sync failed or had to settle a conflict by itself.
+  report:
+    needs: sync
+    if: always() && (needs.sync.result == 'failure' || needs.sync.outputs.fallback == 'true' || inputs.test_report)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scripts/report.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST_REPORT: ${{ inputs.test_report }}

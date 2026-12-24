@@ -65,3 +65,18 @@ jobs:
           else
             gh release create "$TAG" NaviMusicDesktop.exe --title "NaviMusic Desktop $TAG" --notes-file notes.txt --target "$GITHUB_SHA" --latest
           fi
+  # Issue (and so an email) when the tests, the build or the release failed.
+  report:
+    needs: [linux, windows, release]
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scripts/report.py
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -27,7 +27,7 @@ def clean(log):
     return out
 
 
-ERROR = re.compile(r"^(error(\[\w+\])?:|CONFLICT|##\[error\]|##\[warning\]Tu giai|fatal:| ! \[rejected\]|test .* FAILED|thread .* panicked|\S+: giu phan NaviMusic)")
+ERROR = re.compile(r"^(error(\[\w+\])?:|CONFLICT|##\[error\]|##\[warning\]Tu giai|warning: unused|fatal:| ! \[rejected\]|test .* FAILED|thread .* panicked|\S+: giu phan NaviMusic)")
 
 
 def errors(lines):
@@ -86,8 +86,8 @@ elif os.environ.get("TEST_REPORT") == "true":
     title = "Thử báo lỗi (có thể đóng)"
     summary = "Issue thử để kiểm tra mail từ GitHub, không có lỗi."
 else:
-    title = f"Tự giải xung đột: {tag}"
-    summary = "Đã giữ phần NaviMusic ở chỗ xung đột; build và test đạt. Cần xem lại có mất thay đổi nào của ytm-rs không."
+    title = f"Tool tự sửa: {tag}"
+    summary = "Tool đã tự sửa (giữ phần NaviMusic ở chỗ xung đột, hoặc dùng cargo fix); build và test đạt, đã đẩy code. Nên xem lại có mất thay đổi nào của ytm-rs không."
 short = list(dict.fromkeys(l for l in debug if l.startswith(("error", "CONFLICT (content)", "##[error]", "test "))))[:6] or notes[:3]
 
 body = f"@{owner}\n\n**{summary}**\n\nLần chạy: https://github.com/{repo}/actions/runs/{run_id} (commit {os.environ.get('GITHUB_SHA', '')[:7]})\n"

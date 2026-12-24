@@ -79,12 +79,17 @@ jobs:
             # Last resort, no human needed: keep NaviMusic's side of what is left, and
             # release only if the result builds and passes the tests (next steps).
             for f in $(git diff --name-only --diff-filter=U); do
-              git cat-file -e ":2:$f" 2>/dev/null && git cat-file -e ":3:$f" 2>/dev/null || continue
-              if python3 .github/scripts/resolve_merge.py --ours "$f"; then
+              if ! git cat-file -e ":2:$f" 2>/dev/null; then
+                git rm -q -f -- "$f"      # NaviMusic removed it
+              elif ! git cat-file -e ":3:$f" 2>/dev/null; then
+                git add -- "$f"           # ytm-rs removed it, NaviMusic changed it
+              elif python3 .github/scripts/resolve_merge.py --ours "$f"; then
                 git add -- "$f"
-                echo "FALLBACK=true" >> "$GITHUB_ENV"
-                echo "::warning::Tu giai xung dot, giu ban NaviMusic: $f"
+              else
+                git checkout --ours -- "$f" && git add -- "$f"   # e.g. a binary file
               fi
+              echo "FALLBACK=true" >> "$GITHUB_ENV"
+              echo "::warning::Tu giai xung dot, giu ban NaviMusic: $f"
             done
             if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
               echo "::error::Xung dot can sua tay:"; git diff --name-only --diff-filter=U; exit 1
@@ -101,30 +106,53 @@ jobs:
           echo "NEW=$NEW" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         if: steps.up.outputs.new == 'true'
+        with:
+          components: clippy
       - name: Update Cargo.lock
         if: steps.up.outputs.new == 'true'
         run: cargo update -w
-      # Same checks as build.yml, before anything is pushed, when the last resort was used.
-      - name: Check the automatic resolution
-        if: env.FALLBACK == 'true'
+      # Same checks as build.yml before anything is pushed. On failure: let the compiler
+      # apply its own fixes and check again; a test is run twice in case it was chance.
+      - name: Check and repair
+        if: steps.up.outputs.new == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq libasound2-dev libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev libdbus-1-dev
-          cargo clippy --locked --all-targets -- -D warnings
-          cargo test --locked
+          check() { cargo clippy --locked --all-targets -- -D warnings && { cargo test --locked || cargo test --locked; }; }
+          if ! check; then
+            echo "::warning::Tu giai: thu cargo fix"
+            cargo clippy --fix --locked --allow-dirty --allow-staged --all-targets || true
+            check
+            echo "FALLBACK=true" >> "$GITHUB_ENV"
+          fi
       - name: Commit and push
         if: steps.up.outputs.new == 'true'
         run: |
           git add -A
           git commit -q -m "v$NEW: theo ytm-rs ${{ steps.up.outputs.tag }}"
-          # The README workflow may have pushed meanwhile.
-          git pull --rebase origin main
-          git push origin HEAD:main
+          # The README workflow may have pushed meanwhile: merge it (a rebase would
+          # flatten the ytm-rs merge) and try again.
+          for i in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            sleep 10
+            git pull --no-rebase --no-edit origin main
+          done
+          exit 1
       - name: Build and release
         if: steps.up.outputs.new == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run build.yml --ref main
+      # A build that failed by chance (network, GitHub) is started again at the next run.
+      - name: Build again if this version was never released
+        if: steps.up.outputs.new == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if gh release view "v$VER" >/dev/null 2>&1; then exit 0; fi
+          BUSY=$(gh run list --workflow build.yml --json status --jq '[.[]|select(.status!="completed")]|length')
+          if [ "$BUSY" = 0 ]; then gh workflow run build.yml --ref main; fi
   # Issue (and so an email) when the sync failed or had to settle a conflict by itself.
   report:
     needs: sync

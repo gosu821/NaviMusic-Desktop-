@@ -3,7 +3,8 @@ name: Theo ytm-rs nightly
 # Every 3 hours: when ytm-rs (grapedjuice/ytm-rs) has published a newer nightly (tag v*-nightly.*),
 # merge it into main, bump the patch version, push, then start the build, which releases it.
 # The laptop app sees that release like any other update.
-# A merge that touches the NaviMusic changes in the same place stops here: nothing is pushed.
+# A merge that touches the NaviMusic changes in the same place is settled by resolve_merge.py;
+# if that leaves a build or test failure, it stops here: nothing is pushed.
 on:
   schedule:
     - cron: "17 */3 * * *"
@@ -59,6 +60,16 @@ jobs:
             for f in $(git diff --name-only --diff-filter=U); do
               if python3 .github/scripts/resolve_merge.py "$f"; then git add -- "$f"; fi
             done
+            # Last resort, no human needed: keep NaviMusic's side of what is left, and
+            # release only if the result builds and passes the tests (next steps).
+            for f in $(git diff --name-only --diff-filter=U); do
+              git cat-file -e ":2:$f" 2>/dev/null && git cat-file -e ":3:$f" 2>/dev/null || continue
+              if python3 .github/scripts/resolve_merge.py --ours "$f"; then
+                git add -- "$f"
+                echo "FALLBACK=true" >> "$GITHUB_ENV"
+                echo "::warning::Tu giai xung dot, giu ban NaviMusic: $f"
+              fi
+            done
             if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
               echo "::error::Xung dot can sua tay:"; git diff --name-only --diff-filter=U; exit 1
             fi
@@ -76,10 +87,22 @@ jobs:
         if: steps.up.outputs.new == 'true'
       - name: Update Cargo.lock
         if: steps.up.outputs.new == 'true'
+        run: cargo update -w
+      # Same checks as build.yml, before anything is pushed, when the last resort was used.
+      - name: Check the automatic resolution
+        if: env.FALLBACK == 'true'
         run: |
-          cargo update -w
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libasound2-dev libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev libdbus-1-dev
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - name: Commit and push
+        if: steps.up.outputs.new == 'true'
+        run: |
           git add -A
           git commit -q -m "v$NEW: theo ytm-rs ${{ steps.up.outputs.tag }}"
+          # The README workflow may have pushed meanwhile.
+          git pull --rebase origin main
           git push origin HEAD:main
       - name: Build and release
         if: steps.up.outputs.new == 'true'

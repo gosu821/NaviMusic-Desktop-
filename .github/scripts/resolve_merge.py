@@ -5,7 +5,9 @@
   (e.g. its own rebrand): keep NaviMusic's;
 - one line where NaviMusic only inserted a `crate::nav::` switch and ytm-rs changed a later
   part of it: ytm-rs's line with the switch inserted at the same place.
-Exits 1 and leaves the file as it was if any other conflict remains."""
+Exits 1 and leaves the file as it was if any other conflict remains.
+With --ours (the workflow's last resort, only released if it builds and passes the tests),
+any other conflicting part keeps NaviMusic's side; the rest of ytm-rs's changes still come in."""
 import re
 import sys
 
@@ -44,6 +46,9 @@ def settle(path):
             merged = reinsert(ours, base, theirs)
             if merged is not None:
                 return merged
+        if FALLBACK:
+            print(f"{path}: giu phan NaviMusic", file=sys.stderr)
+            return ours
         ok = False
         return m.group(0)
 
@@ -54,7 +59,8 @@ def settle(path):
     return False
 
 
-bad = [p for p in sys.argv[1:] if not settle(p)]
+FALLBACK = "--ours" in sys.argv[1:]
+bad = [p for p in sys.argv[1:] if p != "--ours" and not settle(p)]
 if bad:
     print("\n".join(bad))
     sys.exit(1)

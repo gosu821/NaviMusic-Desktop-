@@ -18,6 +18,17 @@ def gh(*args, data=None):
     return subprocess.run(["gh", "api", *args], input=data, capture_output=True, encoding="utf-8", errors="replace", check=True).stdout
 
 
+def job_log(job_id):
+    """The log has colour codes, which newer gh refuses to print without the flag."""
+    path = f"repos/{repo}/actions/jobs/{job_id}/logs"
+    try:
+        return gh(path, "--allow-escape-sequences")
+    except subprocess.CalledProcessError as e:
+        if "unknown flag" not in e.stderr:
+            raise
+        return gh(path)
+
+
 def clean(log):
     out = []
     for line in log.splitlines():
@@ -58,7 +69,7 @@ for job in jobs:
     lines = []
     for attempt in range(8):  # a job's log can take a while to be there after it ends
         try:
-            lines = clean(gh(f"repos/{repo}/actions/jobs/{job['id']}/logs"))
+            lines = clean(job_log(job['id']))
             break
         except subprocess.CalledProcessError as e:
             print(f"log {job['name']}, lan {attempt + 1}: {e.stderr.strip()[:200]}", file=sys.stderr)

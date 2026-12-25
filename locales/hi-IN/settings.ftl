@@ -22,6 +22,12 @@ settings-group-listening = सुनना
 settings-group-look = दिखावट
 settings-group-accounts = खाते
 settings-group-app = ऐप
+settings-group-more = और
+settings-section-text = टेक्स्ट और आकार
+settings-section-layout = लेआउट
+settings-section-motion = गति
+settings-section-between-songs = गानों के बीच
+settings-section-translation = अनुवाद और लैटिन लिपि
 # Above the settings a search finds, where a category's name goes otherwise.
 settings-search-results = खोज परिणाम
 # Sections: what's shown (Content & ratings), and light or dark and the accent (Themes).
@@ -299,7 +305,7 @@ settings-earlier = पहले
 
 settings-netease-source-desc = शीर्षक, कलाकार और अवधि के आधार पर NetEase Cloud Music पर गाना खोजता है। चीनी गानों के लिए बेहतरीन, और अक्सर चीनी अनुवाद व रोमनाइज़ेशन भी मिलता है।
 settings-lyrics-sources = बोल के स्रोत
-settings-lyrics-sources-note = इसी क्रम में प्रयास किया गया। इसे छोड़ने के लिए एक को बंद कर दें; गीत के नीचे टूलबार एक गीत के लिए एक अलग गीत चुनता है।
+settings-lyrics-sources-note = स्रोत इसी क्रम में आज़माए जाते हैं। किसी को छोड़ने के लिए उसे बंद करें; अभी खेल रहा हूँ के ⋯ मेनू से एक गीत के लिए अलग स्रोत चुना जा सकता है।
 settings-lower = निचला
 settings-higher = उच्चतर
 
@@ -344,7 +350,7 @@ settings-flat-background-colour = पृष्ठभूमि का रंग
 settings-frosted-glass = फ्रॉस्टेड ग्लास
 settings-frosted-glass-desc = मेनू और फ़्लोटिंग बार इसका उपयोग करने वाले विषयों में, उनके पीछे क्या है, इसे धुंधला कर देते हैं। बंद, वे थोड़े अधिक ठोस हैं।
 settings-classic-title-bar = क्लासिक शीर्षक पट्टी
-settings-classic-title-bar-desc = विंडो बटन जैसे 2.0.2 से पहले थे: ऊपर दाएँ चौकोर, खाँच में नहीं। अभी खेल रहा हूँ के बटन और खाता बटन फिर उनके बगल में आ जाते हैं।
+settings-classic-title-bar-desc = ऊपर दाएँ चौकोर विंडो बटन, खाँच में नहीं। अभी खेल रहा हूँ के बटन और खाता बटन उनके बगल में रहते हैं।
 settings-pulse-with-the-music = संगीत के साथ धड़कन
 settings-pulse-with-the-music-desc = जिन विषयों की पृष्ठभूमि चलती है, उनमें पृष्ठभूमि बीट के साथ फूल जाती है।
 settings-visualizer = विज़ुअलाइज़र

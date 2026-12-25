@@ -23,10 +23,10 @@ pub const KEYS: &[&str] = &[
     "autoplay", "double_click_to_play", "smart_shuffle", "shuffle_unplayed_albums", "normalize", "log_volume", "volume_step", "pause_fade", "skip_silence",
     "pick_up_queue", "resume_on_open", "keep_screen_on", "high_quality", "backup_stream", "music_premium", "play_songs", "show_video", "video_quality",
     "video_fill", "ambient_light", "animated_covers", "sponsorblock", "gapless", "crossfade", "crossfade_secs", "crossfade_style",
-    "crossfade_skips", "eq", "eq_gains", "eq_no_clip", "crossfeed", "mono", "balance", "tempo", "keep_pitch", "reverb_room", "sing_on", "sing_level", "sing_model",
+    "crossfade_skips", "eq", "eq_gains", "eq_no_clip", "crossfeed", "mono", "balance", "tempo", "podcast_speed", "keep_pitch", "reverb_room", "sing_on", "sing_level", "sing_model",
     // Content
     "hide_search_videos", "home_videos", "home_video_widescreen", "hide_explicit", "playlist_suggestions", "podcasts", "comments", "restricted_mode", "content_language", "content_country",
-    "hidden_home_sections", "hidden_tracks", "start_page", "youtube_links",
+    "hidden_home_sections", "hidden_tracks", "hidden_song_titles", "hidden_artists", "start_page", "youtube_links",
     // Likes and dislikes
     "ratings_player_button", "ratings_list_icons", "ratings_dim_disliked", "ratings_skip_disliked", "ratings_confirm_unlike",
     "ratings_unlike_notices", "ratings_dislike_notices", "ratings_unlike_hold_ms",
@@ -43,7 +43,7 @@ pub const KEYS: &[&str] = &[
     "lyric_trim_word", "lyric_trim_line", "lyric_scale", "lyric_weight", "lyric_deco_scale", "lyric_look", "lyric_font",
     // Window, mini player, tray
     "close_to_tray", "tray_click_plays", "song_notifications", "media_controls", "auto_mini_on_focus_loss", "mini_pinned",
-    "mini_all_spaces", "mini_lyrics", "mini_translation", "mini_next_line", "mini_lyrics_autohide", "mini_swipe_to_corner", "mini_cover_bg", "mini_pill_extended", "mini_cover_blur",
+    "mini_all_spaces", "mini_lyrics", "mini_translation", "mini_next_line", "mini_lyrics_autohide", "mini_swipe_to_corner", "mini_cover_bg", "mini_pill_extended", "mini_pill_snap", "mini_cover_blur",
     "mini_cover_opacity", "mini_pill_opacity",
     // Updates and Discord
     "auto_update", "update_channel", "discord_enabled", "discord",
@@ -70,7 +70,7 @@ fn fits(k: &str, v: &str) -> bool {
     let number = |v: &str| v.parse::<f64>().is_ok_and(f64::is_finite);
     match k {
         "eq_gains" => v.split(',').all(number),
-        "hidden_home_sections" | "hidden_tracks" | "discord" => serde_json::from_str::<serde_json::Value>(v).is_ok(),
+        "hidden_home_sections" | "hidden_tracks" | "hidden_song_titles" | "hidden_artists" | "discord" => serde_json::from_str::<serde_json::Value>(v).is_ok(),
         "flat_color" => crate::preset::hex(v).is_some(),
         "anim_speed" => v == "off" || number(v),
         _ if NUMBERS.contains(&k) => number(v),
@@ -337,7 +337,7 @@ mod tests {
         for k in NUMBERS.iter().chain(TEXT) {
             assert!(KEYS.contains(k), "{k}");
         }
-        let special = ["eq_gains", "hidden_home_sections", "hidden_tracks", "discord", "flat_color", "anim_speed"];
+        let special = ["eq_gains", "hidden_home_sections", "hidden_tracks", "hidden_song_titles", "hidden_artists", "discord", "flat_color", "anim_speed"];
         for k in KEYS.iter().filter(|k| !NUMBERS.contains(k) && !TEXT.contains(k) && !special.contains(k)) {
             let flag = [format!("\"{k}\", b("), format!("\"{k}\", if self."), format!("(\"{k}\", self.")];
             assert!(flag.iter().any(|f| sources.contains(f.as_str())), "{k} isn't saved as 1 or 0");

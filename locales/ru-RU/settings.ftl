@@ -22,6 +22,12 @@ settings-group-listening = Прослушивание
 settings-group-look = Внешний вид
 settings-group-accounts = Аккаунты
 settings-group-app = Приложение
+settings-group-more = Ещё
+settings-section-text = Текст и размер
+settings-section-layout = Расположение
+settings-section-motion = Движение
+settings-section-between-songs = Между песнями
+settings-section-translation = Перевод и транслитерация
 # Above the settings a search finds, where a category's name goes otherwise.
 settings-search-results = Результаты поиска
 # Sections: what's shown (Content & ratings), and light or dark and the accent (Themes).
@@ -299,7 +305,7 @@ settings-earlier = Раньше
 
 settings-netease-source-desc = Ищет трек в NetEase Cloud Music по названию, исполнителю и длительности. Хорошо работает для китайских песен, часто есть перевод на китайский и романизация.
 settings-lyrics-sources = Источники текстов
-settings-lyrics-sources-note = Источники проверяются в этом порядке. Отключённые пропускаются. Для отдельной песни источник можно выбрать на панели под текстом.
+settings-lyrics-sources-note = Источники проверяются в этом порядке. Отключённые пропускаются. Для отдельной песни источник можно выбрать в меню ⋯ экрана «Сейчас играет».
 settings-lower = Ниже
 settings-higher = Выше
 
@@ -344,7 +350,7 @@ settings-flat-background-colour = Цвет фона
 settings-frosted-glass = Матовое стекло
 settings-frosted-glass-desc = В подходящих темах меню и плавающие панели размывают фон под собой. Без эффекта они чуть менее прозрачны.
 settings-classic-title-bar = Классическая строка заголовка
-settings-classic-title-bar-desc = Кнопки окна как до 2.0.2: квадратные в правом верхнем углу, а не в вырезе. Кнопки «Сейчас играет» и кнопка аккаунта снова рядом с ними.
+settings-classic-title-bar-desc = Квадратные кнопки окна в правом верхнем углу, а не в вырезе. Кнопки «Сейчас играет» и кнопка аккаунта рядом с ними.
 settings-pulse-with-the-music = Пульсация в такт музыке
 settings-pulse-with-the-music-desc = В темах с анимированным фоном он увеличивается в такт музыке.
 settings-visualizer = Визуализатор

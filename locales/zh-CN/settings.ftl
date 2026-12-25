@@ -22,6 +22,12 @@ settings-group-listening = 收听
 settings-group-look = 外观
 settings-group-accounts = 账号
 settings-group-app = 应用
+settings-group-more = 更多
+settings-section-text = 文字与大小
+settings-section-layout = 布局
+settings-section-motion = 动态效果
+settings-section-between-songs = 歌曲之间
+settings-section-translation = 翻译与拉丁字母转写
 # Above the settings a search finds, where a category's name goes otherwise.
 settings-search-results = 搜索结果
 # Sections: what's shown (Content & ratings), and light or dark and the accent (Themes).
@@ -299,7 +305,7 @@ settings-earlier = 早些时候
 
 settings-netease-source-desc = 按歌名、艺人和时长在网易云音乐上查找歌曲。对中文歌曲表现出色，通常还提供中文翻译和罗马音。
 settings-lyrics-sources = 歌词来源
-settings-lyrics-sources-note = 按此顺序尝试。关闭其中一项即可跳过它；歌词下方的工具栏会为单首歌曲选择不同的歌词。
+settings-lyrics-sources-note = 按此顺序尝试。关闭其中一项即可跳过它；在正在播放的 ⋯ 菜单里可以为单首歌曲选择其他来源。
 settings-lower = 降低
 settings-higher = 更高
 
@@ -344,7 +350,7 @@ settings-flat-background-colour = 背景颜色
 settings-frosted-glass = 磨砂玻璃
 settings-frosted-glass-desc = 在使用菜单和浮动栏的主题中，菜单和浮动栏会模糊其后面的内容。关闭，它们更坚固一些。
 settings-classic-title-bar = 经典标题栏
-settings-classic-title-bar-desc = 窗口按钮恢复成 2.0.2 之前的样子：方块排在右上角，而不是嵌在凹槽里。正在播放的按钮和账号按钮回到它们旁边。
+settings-classic-title-bar-desc = 方形窗口按钮排在右上角，而不是嵌在凹槽里。正在播放的按钮和账号按钮在它们旁边。
 settings-pulse-with-the-music = 与音乐一起脉动
 settings-pulse-with-the-music-desc = 在背景移动的主题中，背景随着节拍而膨胀。
 settings-visualizer = 可视化

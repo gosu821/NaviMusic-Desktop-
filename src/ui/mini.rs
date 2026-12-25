@@ -487,6 +487,14 @@ fn go_size(target: Place, zoom: f32, mini: bool) -> Vec2 {
     if mini { clamp_size(target).size() } else { target.size_at(zoom) }
 }
 
+/// Where `go` moves the window: the place's corner in points. macOS places it in the
+/// target monitor's points; Windows and X11 scale it by the window's current scale
+/// before winit takes it as physical pixels.
+fn place_pos(target: Place, zoom: f32, current_ppp: f32) -> Pos2 {
+    let ppp = if cfg!(target_os = "macos") { target.scale * zoom } else { current_ppp };
+    pos2(target.x, target.y) / ppp
+}
+
 /// How far up (points) a window at `outer` moves to stay above `area`'s bottom once it's
 /// `grow` taller: no further than the area's top.
 fn lift_for(outer: Rect, grow: f32, area: Rect) -> f32 {
@@ -555,6 +563,7 @@ pub struct Mini {
     #[cfg(target_os = "macos")]
     hover_area: Option<objc2::rc::Retained<objc2_app_kit::NSTrackingArea>>,
     swipe: swipe::Swipe,
+    snap: swipe::Snap,
     /// The strip is showing.
     on: bool,
     pub pinned: bool,
@@ -581,6 +590,8 @@ pub struct Mini {
     pub cover_bg: bool,
     /// The collapsed pill keeps its hover width while lyrics are showing.
     pub pill_extended: bool,
+    /// A pill dropped near a corner or the middle of the top or bottom edge slides into it.
+    pub pill_snap: bool,
     /// How blurred the card's cover background is, 0–10 (0: sharp).
     pub cover_blur: f32,
     /// How visible the card's cover background is, in percent.
@@ -679,6 +690,7 @@ impl Mini {
             #[cfg(target_os = "macos")]
             hover_area: None,
             swipe: Default::default(),
+            snap: Default::default(),
             on: false,
             #[cfg(target_os = "macos")]
             full_spaces: None,
@@ -694,6 +706,7 @@ impl Mini {
             swipe_to_corner: get("mini_swipe_to_corner").is_some_and(|v| v == "1"),
             cover_bg: get("mini_cover_bg").is_none_or(|v| v == "1"),
             pill_extended: get("mini_pill_extended").is_some_and(|v| v == "1"),
+            pill_snap: get("mini_pill_snap").is_some_and(|v| v == "1"),
             cover_blur: get("mini_cover_blur").and_then(|v| v.parse::<f32>().ok()).unwrap_or(3.0).clamp(0.0, 10.0),
             cover_opacity: get("mini_cover_opacity").and_then(|v| v.parse::<f32>().ok()).unwrap_or(69.0).clamp(0.0, 100.0),
             pill_opacity: get("mini_pill_opacity").and_then(|v| v.parse::<f32>().ok()).filter(|v| !v.is_nan()).unwrap_or(100.0).clamp(10.0, 100.0),
@@ -893,6 +906,7 @@ impl Mini {
         storage.set_string("mini_swipe_to_corner", if self.swipe_to_corner { "1" } else { "0" }.into());
         storage.set_string("mini_cover_bg", if self.cover_bg { "1" } else { "0" }.into());
         storage.set_string("mini_pill_extended", if self.pill_extended { "1" } else { "0" }.into());
+        storage.set_string("mini_pill_snap", if self.pill_snap { "1" } else { "0" }.into());
         storage.set_string("mini_cover_blur", self.cover_blur.to_string());
         storage.set_string("mini_cover_opacity", self.cover_opacity.to_string());
         storage.set_string("mini_pill_opacity", self.pill_opacity.to_string());
@@ -1472,19 +1486,36 @@ impl Mini {
         }
     }
 
-    /// Move first, then the limits (changing them can resize the window at once, which
-    /// could carry it onto another monitor before the move), then the size.
+    /// Move and size the window for `target`. On Windows, move first, then the limits
+    /// (changing them can resize the window at once, which could carry it onto another
+    /// monitor before the move), then the size. On macOS size first: a full window's old
+    /// size at the target's corner can span two displays, and the system then keeps the
+    /// small one on the wrong display.
     fn go(&mut self, ctx: &egui::Context, target: Place, maximize: bool, mini: bool) -> Step {
-        let ppp = ctx.pixels_per_point();
-        ctx.send_viewport_cmd(ViewportCommand::OuterPosition(pos2(target.x, target.y) / ppp));
-        self.limits(ctx, mini);
+        let zoom = ctx.zoom_factor();
+        let pos = place_pos(target, zoom, ctx.pixels_per_point());
+        let size = go_size(target, zoom, mini);
         let scale = ctx.input(|i| i.viewport().native_pixels_per_point);
-        if scale.is_some_and(|s| (s - target.scale).abs() >= 0.01) && !maximize {
-            // Points mean another size there: wait for the move to land.
-            return Step::Rescale(target);
+        #[cfg(target_os = "macos")]
+        {
+            self.limits(ctx, mini);
+            ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
+            ctx.send_viewport_cmd(ViewportCommand::OuterPosition(pos));
+            if scale.is_some_and(|s| (s - target.scale).abs() >= 0.01) && !maximize {
+                // Points mean another size there: wait for the move to land.
+                return Step::Rescale(target);
+            }
         }
-        let size = go_size(target, ctx.zoom_factor(), mini);
-        ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
+        #[cfg(not(target_os = "macos"))]
+        {
+            ctx.send_viewport_cmd(ViewportCommand::OuterPosition(pos));
+            self.limits(ctx, mini);
+            if scale.is_some_and(|s| (s - target.scale).abs() >= 0.01) && !maximize {
+                // Points mean another size there: wait for the move to land.
+                return Step::Rescale(target);
+            }
+            ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
+        }
         if maximize {
             ctx.send_viewport_cmd(ViewportCommand::Maximized(true));
             return Step::Settle(None);
@@ -3471,6 +3502,23 @@ mod tests {
         assert_ne!(key(None, &[]), key(None, &[1]));
     }
 
+    /// A saved place moves using the scale the platform takes the position in: its own
+    /// monitor's on macOS, the current window's elsewhere.
+    #[test]
+    fn a_place_moves_in_the_scale_the_platform_uses() {
+        let on_2x = Place { x: 3000.0, y: 900.0, w: 292.0, h: 58.0, scale: 2.0, zoom: 1.0 };
+        #[cfg(target_os = "macos")]
+        {
+            assert_eq!(place_pos(on_2x, 1.0, 1.5), pos2(1500.0, 450.0));
+            assert_eq!(place_pos(on_2x, 2.0, 1.5), pos2(750.0, 225.0));
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            assert_eq!(place_pos(on_2x, 1.0, 1.5), pos2(2000.0, 600.0));
+            assert_eq!(place_pos(on_2x, 2.0, 3.0), pos2(1000.0, 300.0));
+        }
+    }
+
     #[test]
     fn a_strip_saved_at_another_zoom_keeps_its_height() {
         // Saved at 100% (with a short height, as one could be), opened at 125%: the same
@@ -3526,6 +3574,9 @@ mod tests {
         // Two-finger scrolling over it changes the volume unless swiping is turned on.
         assert!(!m.swipe_to_corner);
         assert!(Mini::load(|k| (k == "mini_swipe_to_corner").then(|| "1".to_owned())).swipe_to_corner);
+        // The pill stays where it's put unless snapping is turned on.
+        assert!(!m.pill_snap);
+        assert!(Mini::load(|k| (k == "mini_pill_snap").then(|| "1".to_owned())).pill_snap);
         assert_eq!((m.cover_blur, m.cover_opacity), (3.0, 69.0));
         // The pill is solid unless made see-through, and never so far that it's gone.
         assert_eq!(m.pill_opacity, 100.0);

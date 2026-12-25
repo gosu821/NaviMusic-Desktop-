@@ -22,6 +22,12 @@ settings-group-listening = Nghe nhạc
 settings-group-look = Giao diện
 settings-group-accounts = Tài khoản
 settings-group-app = Ứng dụng
+settings-group-more = Thêm
+settings-section-text = Chữ và kích thước
+settings-section-layout = Bố cục
+settings-section-motion = Chuyển động
+settings-section-between-songs = Giữa các bài hát
+settings-section-translation = Bản dịch và phiên âm Latinh
 # Above the settings a search finds, where a category's name goes otherwise.
 settings-search-results = Kết quả tìm kiếm
 # Sections: what's shown (Content & ratings), and light or dark and the accent (Themes).
@@ -299,7 +305,7 @@ settings-earlier = Trước đó
 
 settings-netease-source-desc = Tìm bài hát trên NetEase Cloud Music theo tên, nghệ sĩ và thời lượng. Mạnh về nhạc Hoa và thường có bản dịch tiếng Trung cùng phiên âm Latinh.
 settings-lyrics-sources = Nguồn lời bài hát
-settings-lyrics-sources-note = Đã thử theo thứ tự này. Tắt một cái để bỏ qua nó; thanh công cụ bên dưới lời bài hát sẽ chọn một thanh công cụ khác cho một bài hát.
+settings-lyrics-sources-note = Các nguồn được thử theo thứ tự này. Tắt một nguồn để bỏ qua; menu ⋯ trong Đang phát cho phép chọn nguồn khác cho một bài hát.
 settings-lower = Thấp hơn
 settings-higher = Cao hơn
 
@@ -344,7 +350,7 @@ settings-flat-background-colour = Màu nền
 settings-frosted-glass = Kính mờ
 settings-frosted-glass-desc = Các menu và thanh nổi làm mờ những gì đằng sau chúng, trong các chủ đề sử dụng chúng. Tắt đi, chúng chắc chắn hơn một chút.
 settings-classic-title-bar = Thanh tiêu đề cổ điển
-settings-classic-title-bar-desc = Các nút cửa sổ như trước 2.0.2: hình vuông ở góc trên bên phải, thay vì trong một khuyết. Nút của Đang phát và nút tài khoản trở lại bên cạnh.
+settings-classic-title-bar-desc = Các nút cửa sổ hình vuông ở góc trên bên phải, thay vì trong một khuyết. Nút của Đang phát và nút tài khoản nằm bên cạnh.
 settings-pulse-with-the-music = Rung động theo âm nhạc
 settings-pulse-with-the-music-desc = Nền tăng dần theo nhịp, trong các chủ đề có nền chuyển động.
 settings-visualizer = Trình hiển thị
@@ -701,7 +707,7 @@ settings-log-files = Tệp nhật ký
 settings-log-files-desc = aeri.log của lần chạy này và aeri.prev.log của lần chạy trước, để đính kèm vào báo cáo lỗi.
 settings-about-lyrics-sources = Better Lyrics API: LRCLIB, QQ, KuGou và Better Lyrics TTML
 settings-about-themes-credit = Được chuyển thể từ kho chủ đề Better Lyrics; mỗi thẻ ghi công cho người tạo ra nó
-settings-background = Bối cảnh
+settings-background = Nền
 settings-about-background-credit = Một cổng của Kawarp, MIT © Better Lyrics
 settings-fonts-and-icons = Phông chữ và biểu tượng
 settings-about-fonts-credit = Inter, DM Sans, Google Sans Flex, Figtree, Instrument Sans (SIL OFL 1.1) • Lucide (ISC)

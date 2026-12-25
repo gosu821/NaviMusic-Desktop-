@@ -22,6 +22,12 @@ settings-group-listening = Mendengarkan
 settings-group-look = Tampilan
 settings-group-accounts = Akun
 settings-group-app = Aplikasi
+settings-group-more = Lainnya
+settings-section-text = Teks dan ukuran
+settings-section-layout = Tata letak
+settings-section-motion = Gerakan
+settings-section-between-songs = Di antara lagu
+settings-section-translation = Terjemahan dan romanisasi
 # Above the settings a search finds, where a category's name goes otherwise.
 settings-search-results = Hasil pencarian
 # Sections: what's shown (Content & ratings), and light or dark and the accent (Themes).
@@ -299,7 +305,7 @@ settings-earlier = Lebih cepat
 
 settings-netease-source-desc = Mencari lagu di NetEase Cloud Music berdasarkan judul, artis, dan durasi. Unggul untuk lagu berbahasa Mandarin, dan sering menyertakan terjemahan bahasa Mandarin serta romanisasi.
 settings-lyrics-sources = Sumber lirik
-settings-lyrics-sources-note = Dicoba sesuai urutan ini. Nonaktifkan salah satu untuk melewatinya; bilah alat di bawah lirik dapat digunakan untuk memilih sumber lain untuk satu lagu.
+settings-lyrics-sources-note = Dicoba sesuai urutan ini. Nonaktifkan salah satu untuk melewatinya; menu ⋯ di Sedang diputar dapat digunakan untuk memilih sumber lain untuk satu lagu.
 settings-lower = Turun
 settings-higher = Naik
 
@@ -344,7 +350,7 @@ settings-flat-background-colour = Warna latar
 settings-frosted-glass = Frosted glass
 settings-frosted-glass-desc = Menu dan bilah melayang mengaburkan apa yang ada di belakangnya, di tema yang memakainya. Kalau mati, tampilannya sedikit lebih solid.
 settings-classic-title-bar = Bilah judul klasik
-settings-classic-title-bar-desc = Tombol jendela seperti sebelum 2.0.2: kotak di kanan atas, bukan di lekukan. Tombol Sedang diputar dan tombol akun kembali di sampingnya.
+settings-classic-title-bar-desc = Tombol jendela kotak di kanan atas, bukan di lekukan. Tombol Sedang diputar dan tombol akun ada di sampingnya.
 settings-pulse-with-the-music = Berdenyut ikut musik
 settings-pulse-with-the-music-desc = Latar belakang membesar mengikuti beat, di tema yang latarnya bergerak.
 settings-visualizer = Visualisasi

@@ -22,6 +22,12 @@ settings-group-listening = האזנה
 settings-group-look = עיצוב
 settings-group-accounts = חשבונות
 settings-group-app = אפליקציה
+settings-group-more = עוד
+settings-section-text = טקסט וגודל
+settings-section-layout = פריסה
+settings-section-motion = תנועה
+settings-section-between-songs = בין שירים
+settings-section-translation = תרגום ותעתיק לטיני
 # Above the settings a search finds, where a category's name goes otherwise.
 settings-search-results = תוצאות חיפוש
 # Sections: what's shown (Content & ratings), and light or dark and the accent (Themes).
@@ -299,7 +305,7 @@ settings-earlier = מוקדם יותר
 
 settings-netease-source-desc = מוצא את השיר ב-NetEase Cloud Music לפי השם, האומן והאורך. חזק בשירים סיניים, ולרוב כולל תרגום לסינית ותעתיק.
 settings-lyrics-sources = מקורות מילים
-settings-lyrics-sources-note = נבדקים בסדר הזה. אפשר לכבות מקור כדי לדלג עליו; סרגל הכלים מתחת למילים בוחר מקור אחר לשיר בודד.
+settings-lyrics-sources-note = נבדקים בסדר הזה. אפשר לכבות מקור כדי לדלג עליו; בתפריט ⋯ של מתנגן עכשיו אפשר לבחור מקור אחר לשיר בודד.
 settings-lower = נמוך יותר
 settings-higher = גבוה יותר
 
@@ -344,7 +350,7 @@ settings-flat-background-colour = צבע רקע
 settings-frosted-glass = זכוכית חלבית
 settings-frosted-glass-desc = תפריטים וסרגלים צפים מטשטשים את מה שמאחוריהם, בערכות נושא שמשתמשות בכך. כשהאפשרות כבויה, הם מעט אטומים יותר.
 settings-classic-title-bar = שורת כותרת קלאסית
-settings-classic-title-bar-desc = כפתורי החלון כפי שהיו לפני 2.0.2: מרובעים בפינה הימנית העליונה, במקום בחריץ. הכפתורים של מתנגן עכשיו וכפתור החשבון חוזרים לצדם.
+settings-classic-title-bar-desc = כפתורי חלון מרובעים בפינה הימנית העליונה, במקום בחריץ. הכפתורים של מתנגן עכשיו וכפתור החשבון נמצאים לצדם.
 settings-pulse-with-the-music = פעימה עם המוזיקה
 settings-pulse-with-the-music-desc = הרקע מתנפח עם הקצב, בערכות נושא שהרקע שלהן זז.
 settings-visualizer = ויזואליזציה

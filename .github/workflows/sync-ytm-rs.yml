@@ -89,7 +89,7 @@ jobs:
                 git checkout --ours -- "$f" && git add -- "$f"   # e.g. a binary file
               fi
               echo "FALLBACK=true" >> "$GITHUB_ENV"
-              echo "::warning::Tu giai xung dot, giu ban NaviMusic: $f"
+              echo "::warning::Tu giai xung dot: $f"
             done
             if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
               echo "::error::Xung dot can sua tay:"; git diff --name-only --diff-filter=U; exit 1

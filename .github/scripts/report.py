@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 repo, run_id = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_RUN_ID"]
 owner = repo.split("/")[0]
@@ -27,7 +28,7 @@ def clean(log):
     return out
 
 
-ERROR = re.compile(r"^(error(\[\w+\])?:|CONFLICT|##\[error\]|##\[warning\]Tu giai|warning: unused|fatal:| ! \[rejected\]|test .* FAILED|thread .* panicked|\S+: giu phan NaviMusic)")
+ERROR = re.compile(r"^(error(\[\w+\])?:|CONFLICT|##\[error\]|##\[warning\]Tu giai|warning: unused|fatal:| ! \[rejected\]|test .* FAILED|thread .* panicked|\S+: (giu phan NaviMusic|gan lai|khong gan lai))")
 
 
 def errors(lines):
@@ -54,10 +55,14 @@ failed, notes, debug, hunks, tail, tag = [], [], [], [], [], ""
 for job in jobs:
     if job["status"] != "completed" or job["conclusion"] == "skipped":
         continue
-    try:
-        lines = clean(gh(f"repos/{repo}/actions/jobs/{job['id']}/logs"))
-    except subprocess.CalledProcessError:
-        lines = []
+    lines = []
+    for attempt in range(8):  # a job's log can take a while to be there after it ends
+        try:
+            lines = clean(gh(f"repos/{repo}/actions/jobs/{job['id']}/logs"))
+            break
+        except subprocess.CalledProcessError as e:
+            print(f"log {job['name']}, lan {attempt + 1}: {e.stderr.strip()[:200]}", file=sys.stderr)
+            time.sleep(15)
     for line in lines:
         m = re.match(r"(?:Ban moi: |SYNC-TAG )(v\S+)", line)
         if m:
@@ -87,7 +92,7 @@ elif os.environ.get("TEST_REPORT") == "true":
     summary = "Issue thử để kiểm tra mail từ GitHub, không có lỗi."
 else:
     title = f"Tool tự sửa: {tag}"
-    summary = "Tool đã tự sửa (giữ phần NaviMusic ở chỗ xung đột, hoặc dùng cargo fix); build và test đạt, đã đẩy code. Nên xem lại có mất thay đổi nào của ytm-rs không."
+    summary = "Tool đã tự sửa (gắn lại thay đổi NaviMusic lên code ytm-rs, giữ phần NaviMusic, hoặc cargo fix); build và test đạt, đã đẩy code. Nên xem lại có mất thay đổi nào của ytm-rs không."
 short = list(dict.fromkeys(l for l in debug if l.startswith(("error", "CONFLICT (content)", "##[error]", "test "))))[:6] or notes[:3]
 
 body = f"@{owner}\n\n**{summary}**\n\nLần chạy: https://github.com/{repo}/actions/runs/{run_id} (commit {os.environ.get('GITHUB_SHA', '')[:7]})\n"

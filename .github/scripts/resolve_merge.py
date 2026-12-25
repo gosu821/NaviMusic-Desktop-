@@ -6,8 +6,12 @@
 - one line where NaviMusic only inserted a `crate::nav::` switch and ytm-rs changed a later
   part of it: ytm-rs's line with the switch inserted at the same place.
 Exits 1 and leaves the file as it was if any other conflict remains.
-With --ours (the workflow's last resort, only released if it builds and passes the tests),
-any other conflicting part keeps NaviMusic's side; the rest of ytm-rs's changes still come in."""
+With --ours (the workflow's last resort, only released if it builds and passes the tests):
+first "replay": take ytm-rs's side and put NaviMusic's own changes (base -> HEAD) on it
+again (added lines after the same neighbour, added words, the DOWNLOADS switch around a
+list, counts moved by the same amount). If a change cannot be placed, the file's other
+conflicting parts keep NaviMusic's side."""
+import difflib
 import re
 import sys
 
@@ -27,6 +31,115 @@ def reinsert(ours, base, theirs):
     if "crate::nav::" not in ins or ours != base[:i] + ins + base[i:]:
         return None
     return theirs[:i] + ins + theirs[i:] if theirs[: i + 1] == base[: i + 1] else None
+
+
+NUM = re.compile(r"\b\d+\b")
+TOKEN = re.compile(r"\w+|\s+|[^\w\s]")
+SWITCH = re.compile(r"if (crate::nav::\w+) \{ &\[([^\]]*)\] \} else \{ &\[([^\]]*)\] \}")
+LIST = re.compile(r"&\[([^\]]*)\]")
+
+
+class Unplaced(Exception):
+    pass
+
+
+def shape(line):
+    return NUM.sub("#", line)
+
+
+def find(old, among):
+    """Where ytm-rs's version of the line `old` is in `among`: the same line, else the one
+    line clearly most like it (with the same "keys" when it has any), else None."""
+    if old in among:
+        return among.index(old)
+    keys = re.findall(r'"[^"]+"', old)
+    scored = sorted(
+        ((difflib.SequenceMatcher(None, old, l).ratio(), i) for i, l in enumerate(among) if all(k in l for k in keys)),
+        reverse=True,
+    )
+    if not scored or scored[0][0] < 0.6 or (len(scored) > 1 and scored[1][0] == scored[0][0]):
+        return None
+    return scored[0][1]
+
+
+def change_line(old, new, target):
+    """target (ytm-rs's version of old) with the change old -> new made to it."""
+    if target == old:
+        return new
+    if shape(old) == shape(new):  # a count: move theirs by as much
+        deltas = [int(n) - int(o) for o, n in zip(NUM.findall(old), NUM.findall(new))]
+        if len(NUM.findall(target)) != len(deltas):
+            return target  # ytm-rs now computes the count itself
+        it = iter(deltas)
+        return NUM.sub(lambda m: str(int(m.group()) + next(it)), target)
+    switch = SWITCH.search(new)
+    if switch and len(LIST.findall(target)) == 1:
+        flag, on, off = switch.groups()
+        items = lambda s: [x.strip() for x in s.split(",") if x.strip()]
+        gone = set(items(on)) - set(items(off))
+        theirs = items(LIST.search(target).group(1))
+        if not gone & set(theirs):
+            return target
+        return LIST.sub(lambda m: f"if {flag} {{ &[{', '.join(theirs)}] }} else {{ &[{', '.join(x for x in theirs if x not in gone)}] }}", target)
+    a, b = TOKEN.findall(old), TOKEN.findall(new)
+    out = target
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "equal":
+            continue
+        if op != "insert":
+            raise Unplaced(new)
+        before, ins = "".join(a[max(0, i1 - 3):i1]), "".join(b[j1:j2])
+        if ins in out:
+            continue
+        if not before or out.count(before) != 1:
+            raise Unplaced(new)
+        out = out.replace(before, before + ins)
+    return out
+
+
+def replay(text):
+    """The whole file rebuilt from ytm-rs's side plus NaviMusic's changes; raises Unplaced."""
+    inserts = []  # (anchor line, lines to add after it), placed once every part is in
+    changes = []  # (old, new) of lines ytm-rs moved out of the conflicting part
+
+    def part(m):
+        ours, base, theirs = (g.splitlines() for g in m.groups())
+        out = list(theirs)
+        for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, base, ours, autojunk=False).get_opcodes():
+            if op == "equal":
+                continue
+            old, new = base[i1:i2], ours[j1:j2]
+            paired = min(len(old), len(new))
+            for o, n in zip(old[:paired], new[:paired]):
+                k = next((i for i, l in enumerate(out) if shape(l) == shape(o)), None)
+                k = find(o, out) if k is None else k
+                if k is None:
+                    changes.append((o, n))
+                else:
+                    out[k] = change_line(o, n, out[k])
+            if len(old) > paired:  # NaviMusic removed lines
+                out = [l for l in out if l not in old[paired:]]
+            if len(new) > paired:
+                at = j1 + paired
+                before = ours[at - 1] if at else m.string[: m.start()].rstrip("\n").rsplit("\n", 1)[-1]
+                inserts.append((before, new[paired:]))
+        return "".join(l + "\n" for l in out)
+
+    lines = pat.sub(part, text).split("\n")
+    for o, n in changes:
+        k = find(o, lines)
+        if k is None:
+            raise Unplaced(n)
+        lines[k] = change_line(o, n, lines[k])
+    for anchor, added in inserts:
+        added = [l for l in added if l.strip()]
+        at = [i for i, l in enumerate(lines) if l == anchor]
+        if not added or (at and lines[at[0] + 1 : at[0] + 1 + len(added)] == added):
+            continue
+        if len(at) != 1 or not anchor.strip():
+            raise Unplaced(added[0])
+        lines[at[0] + 1 : at[0] + 1] = added
+    return "\n".join(lines)
 
 
 def settle(path):
@@ -51,6 +164,16 @@ def settle(path):
             return ours
         ok = False
         return m.group(0)
+
+    if FALLBACK:
+        try:
+            out = replay(text)
+            if "<<<<<<< " not in out:
+                open(path, "w", encoding="utf-8").write(out)
+                print(f"{path}: gan lai thay doi NaviMusic len code ytm-rs", file=sys.stderr)
+                return True
+        except Unplaced as e:
+            print(f"{path}: khong gan lai duoc: {e}", file=sys.stderr)
 
     out = pat.sub(pick, text)
     if ok and "<<<<<<< " not in out:

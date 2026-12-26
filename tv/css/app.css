@@ -34,8 +34,8 @@ section > .row { padding: 18px 60px 18px 32px; }
 .card.round .cover { border-radius: 50%; }
 .card.round b, .card.round span { text-align: center; }
 .card b, .card span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card b { font-size: 26px; margin-top: 16px; }
-.card span { font-size: 22px; color: #aaa; margin-top: 6px; }
+.card b { font-size: 26px; line-height: 1.4; margin-top: 12px; }
+.card span { font-size: 22px; line-height: 1.4; color: #aaa; margin-top: 2px; }
 .card.focus { transform: scale(1.05); }
 .card.focus .cover { box-shadow: 0 0 0 5px #fff; }
 
@@ -45,8 +45,8 @@ section > .row { padding: 18px 60px 18px 32px; }
 .line time, .progress time { color: #aaa; font-size: 24px; }
 .names { flex: 1; min-width: 0; margin: 0 24px; }
 .names b, .names span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.names b { font-size: 28px; }
-.names span { font-size: 23px; color: #aaa; margin-top: 6px; }
+.names b { font-size: 28px; line-height: 1.4; }
+.names span { font-size: 23px; line-height: 1.4; color: #aaa; margin-top: 1px; }
 .line.focus { background: #fff; color: #030303; }
 .line.focus span, .line.focus time, .line.focus em { color: #444; }
 .line.playing b { color: #ff4d6d; }
@@ -57,7 +57,7 @@ section > .row { padding: 18px 60px 18px 32px; }
 
 .pill { display: flex; align-items: center; flex: none; height: 64px; padding: 0 30px; border-radius: 32px; background: #232323; font-size: 26px; font-weight: 600; margin-right: 18px; }
 .pill svg { width: 30px; height: 30px; margin-right: 12px; }
-.pill.main { background: #3a3a3a; }
+.pill.primary { background: #3a3a3a; }
 .pill.focus { background: #fff; color: #030303; }
 .pill.wide { width: 760px; margin: 0 0 20px 32px; }
 .chips { padding: 0 60px 34px 32px; }
@@ -93,12 +93,8 @@ header.round .cover.big { border-radius: 50%; }
 .mini .cover { width: 76px; height: 76px; }
 .mini.focus { background: #fff; color: #030303; }
 .mini.focus span { color: #444; }
-.legend { position: absolute; left: 68px; bottom: 40px; width: 230px; font-size: 20px; line-height: 38px; color: #8a8a8a; display: flex; flex-wrap: wrap; align-items: center; }
-.legend s { width: 26px; height: 12px; border-radius: 6px; margin-right: 14px; }
-.legend { display: block; }
-.legend s { display: inline-block; }
-.legend s:before { content: ''; }
-.legend s:not(:first-child) { position: relative; }
+.legend { position: absolute; left: 68px; bottom: 40px; font-size: 20px; line-height: 38px; color: #8a8a8a; }
+.legend s { display: inline-block; width: 26px; height: 12px; border-radius: 6px; margin-right: 14px; }
 .legend .r { background: #e5383b; } .legend .g { background: #38b000; } .legend .y { background: #ffd60a; } .legend .b { background: #3a86ff; }
 
 /* the player */
@@ -111,8 +107,8 @@ header.round .cover.big { border-radius: 50%; }
 .shift { position: absolute; left: 0; top: 0; right: 0; bottom: 0; transition: transform 2s; }
 .left { position: absolute; left: 0; right: 0; top: 80px; text-align: center; transition: transform .4s; }
 .bigcover .cover { width: 560px; height: 560px; margin: 0 auto; border-radius: 16px; box-shadow: 0 24px 70px rgba(0,0,0,.6); }
-.left h1 { font-size: 44px; font-weight: 800; margin: 36px auto 0; width: 760px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.left p { font-size: 28px; color: rgba(255,255,255,.7); margin: 12px auto 0; width: 760px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.left h1 { font-size: 44px; font-weight: 800; line-height: 1.4; margin: 28px auto 0; width: 760px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.left p { line-height: 1.4; font-size: 28px; color: rgba(255,255,255,.7); margin: 12px auto 0; width: 760px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sung .left, .queue .left { transform: translateX(-500px); }
 
 .lyrics { display: none; position: absolute; left: 920px; right: 90px; top: 60px; height: 740px; overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 84%, transparent); }

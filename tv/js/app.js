@@ -142,8 +142,8 @@ function reveal(e) {
         else if (row.scrollLeft < right) row.scrollLeft = right;
     }
     let page = e.parentNode;
-    while (page && !page.classList.contains('page')) page = page.parentNode;
-    if (!page) return;
+    while (page && page !== document && !page.classList.contains('page')) page = page.parentNode;
+    if (!page || page === document) return;
     const at = e.getBoundingClientRect();
     const box = page.getBoundingClientRect();
     const top = page.scrollTop + at.top - box.top;
@@ -540,22 +540,28 @@ function open(i) { // what an item opens
     go(function (p) { return listPage(p, i); });
 }
 
-function go(build, root) {
-    if (root) { while (stack.length) ui.pages.removeChild(stack.pop().el); if (current) ui.pages.removeChild(current.el); current = null; }
+// `tab`: the rail's button that opened it, which starts the way back anew.
+function go(build, tab) {
+    if (tab) { while (stack.length) ui.pages.removeChild(stack.pop().el); if (current) ui.pages.removeChild(current.el); current = null; }
     if (current) { current.focus = focused; current.el.style.display = 'none'; stack.push(current); }
     const page = el('div', 'page');
     current = { el: page, focus: null };
     ui.pages.appendChild(page);
     const me = current;
+    // Into the page once it's there, unless the listener has gone elsewhere meanwhile.
+    const arrive = function () {
+        if (current !== me || layer() !== ui.main || (focused && page.contains(focused))) return;
+        if (!focused || focused === tab || !focused.dataset.rail) focus(first(page));
+    };
     const draw = function () {
         clear(page).appendChild(el('div', 'loading', el('i')));
         build(page).then(function () {
             const l = page.querySelector('.loading');
             if (l) page.removeChild(l);
-            if (current === me && layer() === ui.main && !(focused && focused.dataset.rail && root) && !(focused && page.contains(focused))) focus(first(page));
+            arrive();
         }).catch(function (e) {
             clear(page).appendChild(el('div', 'empty', [el('h2', '', 'Không tải được'), el('p', '', e.message), button('pill', 'Thử lại', draw)]));
-            if (current === me && layer() === ui.main && !(focused && focused.dataset.rail)) focus(first(page));
+            arrive();
         });
     };
     draw();
@@ -660,7 +666,7 @@ function artistPage(page, id) {
     return api('artist', { id: id }).then(function (a) {
         const songs = a.songs;
         page.appendChild(header(a, [
-            songs.length ? button('pill main', [icon('play'), 'Phát'], function () {
+            songs.length ? button('pill primary', [icon('play'), 'Phát'], function () {
                 showPlayer();
                 if (a.allSongs) api('playlist', { id: a.allSongs }).then(function (p) { playList(p.songs, 0, { op: 'playlist', id: p.id, more: p.more }); }).catch(function () { playList(songs, 0); });
                 else playList(songs, 0);
@@ -691,7 +697,7 @@ function listPage(page, i) {
         const songs = c.songs;
         const more = function () { return { op: 'playlist', id: c.id, more: c.more }; };
         page.appendChild(header(c, [
-            button('pill main', [icon('play'), 'Phát'], function () { showPlayer(); playList(songs, 0, more()); }),
+            button('pill primary', [icon('play'), 'Phát'], function () { showPlayer(); playList(songs, 0, more()); }),
             button('pill', [icon('shuffle'), 'Trộn bài'], function () {
                 const at = Math.floor(Math.random() * songs.length);
                 showPlayer();
@@ -896,16 +902,17 @@ function drawQueue() {
     const had = focused && ui.queue.contains(focused) ? focused.item : null;
     clear(ui.queue).appendChild(el('h2', '', 'Tiếp theo'));
     const list = el('div', 'list');
+    let keepOn = null;
     // Only the part around the song: a long queue is slow to draw.
     const from = Math.max(0, player.index - 10);
     player.queue.slice(from, from + 90).forEach(function (s, k) {
         const l = line(s, function () { playAt(from + k); });
         if (from + k === player.index) l.classList.add('playing');
         list.appendChild(l);
-        if (had && had === s) focus(l);
+        if (had && had === s) keepOn = l;
     });
     ui.queue.appendChild(list);
-    if (had && !ui.queue.contains(focused)) focus(ui.queue.querySelector('.playing'));
+    if (had) focus(keepOn || ui.queue.querySelector('.playing'));
 }
 
 let saver = null;
@@ -1134,9 +1141,7 @@ function build() {
             const old = ui.rail.querySelector('.here');
             if (old) old.classList.remove('here');
             b.classList.add('here');
-            focused.classList.remove('focus');
-            focused = null;
-            go(t[2], true);
+            go(t[2], b);
         });
         b.dataset.rail = '1';
         ui.rail.appendChild(b);
@@ -1145,7 +1150,8 @@ function build() {
     ui.pages = el('div', 'pages');
     ui.mini = button('mini', [], showPlayer);
     ui.main = el('div', 'main', [ui.rail, ui.pages, ui.mini, el('div', 'legend', [
-        el('s', 'r'), 'Thích', el('s', 'g'), 'Phát tiếp theo', el('s', 'y'), 'Danh sách chờ', el('s', 'b'), 'Đang phát'
+        el('div', '', [el('s', 'r'), 'Thích']), el('div', '', [el('s', 'g'), 'Phát tiếp theo']),
+        el('div', '', [el('s', 'y'), 'Danh sách chờ']), el('div', '', [el('s', 'b'), 'Đang phát'])
     ])]);
 
     ui.backdrop = el('div', 'backdrop');

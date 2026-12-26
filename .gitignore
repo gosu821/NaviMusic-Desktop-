@@ -12,4 +12,3 @@ server/node_modules/
 target-bisect/
 result
 /.wrangler/
-/tv/dist/

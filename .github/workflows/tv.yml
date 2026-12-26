@@ -21,6 +21,17 @@ jobs:
           npx --yes esbuild@0.25.0 tv/js/app.js --target=chrome56 --outfile=/tmp/app.js
           npx --yes acorn@8.14.0 --ecma5 --silent tv/service/core.js
           npx --yes acorn@8.14.0 --ecma5 --silent tv/service/service.js
+      # Tizen 4's own Node.js: it must start there, and reach YouTube with that age's TLS.
+      - name: Service on Node.js 4.4.3
+        run: |
+          curl -fsSL https://nodejs.org/dist/v4.4.3/node-v4.4.3-linux-x64.tar.xz | tar xJ -C /tmp
+          NM_PORT=8942 /tmp/node-v4.4.3-linux-x64/bin/node tv/service/service.js &
+          sleep 4
+          curl -fsS localhost:8942/ping; echo
+          curl -fsS localhost:8942/app.js | cmp - tv/js/app.js
+          curl -fsS "localhost:8942/api/album?id=MPREb_2RMNn9eb6i1" | head -c 300; echo
+          curl -sS "localhost:8942/api/lyrics?id=qHpE45b4INk&title=N%C6%A1i%20N%C3%A0y%20C%C3%B3%20Anh&artist=S%C6%A1n%20T%C3%B9ng%20M-TP&dur=261" | head -c 200; echo
+          kill %1
       # YouTube turns some of GitHub's addresses away, so this only informs.
       - name: Ask the real YouTube Music
         continue-on-error: true

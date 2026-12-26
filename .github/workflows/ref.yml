@@ -1,0 +1,46 @@
+name: Reference shots
+on:
+  push:
+    branches: [tv-app]
+    paths: ['.github/workflows/ref.yml']
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libasound2-dev libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev libdbus-1-dev xvfb libgl1-mesa-dri libegl1 mesa-vulkan-drivers xdotool openbox imagemagick
+          sudo locale-gen vi_VN.UTF-8
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - run: cargo build --locked
+      - name: Shots
+        run: |
+          mkdir -p shots
+          export LANG=vi_VN.UTF-8 LC_ALL=vi_VN.UTF-8 LIBGL_ALWAYS_SOFTWARE=1 RUST_LOG=info DISPLAY=:9
+          Xvfb :9 -screen 0 1600x900x24 +extension GLX & sleep 2; openbox & sleep 1
+          shot() { # name, script, env...
+            n=$1; s=$2; shift 2
+            env "$@" YTM_DATA_DIR=/tmp/p-$n YTM_SCRIPT_DIR=$PWD/shots YTM_SCRIPT="0.5:r:1440,810;$s;q" timeout 90 dbus-run-session target/debug/ytm-rs > shots/$n.log 2>&1 || true
+            import -window root shots/x-$n.png 2>/dev/null || true
+          }
+          S="qHpE45b4INk"
+          shot home "14:s:home;15:m:620,420;16:s:home-hover;16.5:w:12;19:s:home-down;20" YTM_PAGE=home
+          shot explore "14:s:explore;15:w:12;18:s:explore-down;19" YTM_PAGE=explore
+          shot search "16:s:search;17:w:10;20:s:search-down;21" YTM_PAGE="search:Sơn Tùng M-TP"
+          shot artist "16:s:artist;17:w:12;20:s:artist-down;21" YTM_PAGE=artist:UC3muIvzjhubNpJ4Pn_0kCQw
+          shot album "14:s:album;15" YTM_PAGE=album:MPREb_2RMNn9eb6i1
+          shot playlist "14:s:playlist;15:m:700,600;16:s:playlist-hover;17" YTM_PAGE=playlist:PLL6O4RnjOZCVbxKNDznzuBYtI9cQfFmkY
+          shot library "10:s:library;11" YTM_PAGE=library
+          shot settings "10:s:settings;11" YTM_PAGE=settings
+          shot np "22:s:np;23" YTM_SMOKE=id:$S YTM_NOWPLAYING=1
+          shot npup "22:s:np-upnext;23" YTM_SMOKE=id:$S YTM_NOWPLAYING=1 YTM_NP_TAB=upnext
+          shot smoke "26:s:playing;27" YTM_SMOKE="noi nay co anh"
+          ls -la shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots

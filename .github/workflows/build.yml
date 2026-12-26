@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore: ['README.md', 'CLAUDE.md', 'docs/**']
+    paths-ignore: ['README.md', 'CLAUDE.md', 'docs/**', 'tv/**', '.github/workflows/tv.yml']
 permissions:
   contents: write
 jobs:

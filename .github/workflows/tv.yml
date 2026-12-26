@@ -1,0 +1,43 @@
+# NaviMusic TV (tv/): the Samsung TV app. Packs it and puts it in the fixed release "tv", from
+# which installed apps update themselves. Never marked latest: that one is the desktop app's.
+name: NaviMusic TV
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, tv-app]
+    paths: ['tv/**', '.github/workflows/tv.yml']
+permissions:
+  contents: write
+jobs:
+  tv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax the 2018 TVs know
+        run: |
+          npx --yes esbuild@0.25.0 tv/js/app.js --target=chrome56 --outfile=/tmp/app.js
+          npx --yes acorn@8.14.0 --ecma5 --silent tv/service/core.js
+          npx --yes acorn@8.14.0 --ecma5 --silent tv/service/service.js
+      # YouTube turns some of GitHub's addresses away, so this only informs.
+      - name: Ask the real YouTube Music
+        continue-on-error: true
+        run: node --no-deprecation tv/test/live.js
+      - run: python3 tv/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NaviMusicTV
+          path: tv/dist
+      - name: Release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(python3 -c "import json;print(json.load(open('tv/version.json'))['version'])")
+          gh release view tv >/dev/null 2>&1 || gh release create tv --latest=false --title "NaviMusic TV" --notes ""
+          gh release edit tv --latest=false --title "NaviMusic TV $V" --notes "App cho Samsung TV (2018 trở lên). Hướng dẫn cài: tv/README.md. App tự cập nhật từ đây."
+          # version.json last: an app that sees it finds the files it names.
+          gh release upload tv tv/dist/NaviMusicTV.wgt tv/dist/app.js tv/dist/app.css tv/dist/core.js --clobber
+          gh release upload tv tv/dist/version.json --clobber

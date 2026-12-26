@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, user-scalable=no">
+<title>NaviMusic</title>
+<style>
+@font-face { font-family: Inter; font-weight: 500; src: url(fonts/Inter-Medium.ttf); }
+@font-face { font-family: Inter; font-weight: 600; src: url(fonts/Inter-SemiBold.ttf); }
+@font-face { font-family: Inter; font-weight: 800; src: url(fonts/Inter-ExtraBold.ttf); }
+html, body { margin: 0; width: 100%; height: 100%; background: #030303; color: #fff; overflow: hidden; font-family: Inter, sans-serif; font-weight: 500; }
+#boot { position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+#boot b { font-size: 72px; font-weight: 800; }
+#boot p { font-size: 30px; color: #aaa; max-width: 1300px; line-height: 1.5; margin: 28px 0 0; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="boot"><b>NaviMusic</b><p id="bootText">Đang mở…</p></div>
+<script src="$WEBAPIS/webapis/webapis.js"></script>
+<script>
+// The part of the page that is only changed by installing the app again: it starts the
+// background service (service/service.js) and loads the app's own code and look from it.
+(function () {
+    var PORT = 8931;
+    var base = 'http://127.0.0.1:' + PORT;
+    var tv = typeof tizen !== 'undefined';
+    var began = Date.now();
+    var launched = '';
+    function say(t) { document.getElementById('bootText').textContent = t; }
+    function ask(path, done) {
+        var x = new XMLHttpRequest();
+        x.open('GET', base + path);
+        x.timeout = 2500;
+        x.onload = function () { done(x.status === 200 ? x.responseText : null); };
+        x.onerror = x.ontimeout = function () { done(null); };
+        x.send();
+    }
+    function launch() {
+        launched = 'Đang bật dịch vụ nền…';
+        try {
+            var pkg = tizen.application.getCurrentApplication().appInfo.packageId;
+            tizen.application.launchAppControl(new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/service'), pkg + '.Service',
+                function () { launched = 'Dịch vụ nền đã bật, đang chờ trả lời…'; },
+                function (e) { launched = 'Không bật được dịch vụ nền: ' + e.name + ' ' + e.message; });
+        } catch (e) { launched = 'Không bật được dịch vụ nền: ' + e.name + ' ' + e.message; }
+    }
+    function load(src, fallback) {
+        var css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = src + 'app.css';
+        var js = document.createElement('script');
+        js.src = src + 'app.js';
+        js.onerror = function () { if (fallback) load2(); else say('Không tải được app.js'); };
+        css.onerror = function () { if (fallback) { css.onerror = null; css.href = 'css/app.css'; } };
+        document.head.appendChild(css);
+        document.body.appendChild(js);
+        // A downloaded app.js that doesn't start: the installed one.
+        setTimeout(function () { if (fallback && document.getElementById('boot')) { css.href = 'css/app.css'; load2(); } }, 25000);
+        function load2() {
+            fallback = false;
+            var own = document.createElement('script');
+            own.src = 'js/app.js';
+            document.body.appendChild(own);
+        }
+    }
+    window.NM = { base: base, tv: tv, ready: function () { var b = document.getElementById('boot'); if (b) b.parentNode.removeChild(b); } };
+    function wait() {
+        ask('/ping', function (r) {
+            if (r) {
+                say('Đang kiểm tra cập nhật…');
+                return load(base + '/', true);
+            }
+            var passed = Date.now() - began;
+            if (tv && (!launched || passed > 15000 && /^Không/.test(launched))) { launch(); }
+            if (passed > 6000) say((launched || 'Chưa thấy dịch vụ nền') + ' (' + Math.round(passed / 1000) + ' giây)');
+            setTimeout(wait, 700);
+        });
+    }
+    document.addEventListener('keydown', function (e) {
+        if (e.keyCode === 10009 && document.getElementById('boot') && tv) tizen.application.getCurrentApplication().exit();
+    });
+    wait();
+})();
+</script>
+</body>
+</html>

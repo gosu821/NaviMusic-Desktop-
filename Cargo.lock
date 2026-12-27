@@ -8862,7 +8862,7 @@ dependencies = [
 
 [[package]]
 name = "ytm-rs"
-version = "3.0.14"
+version = "3.0.15"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -8889,6 +8889,7 @@ dependencies = [
  "global-hotkey",
  "hkdf",
  "hmac",
+ "if-addrs",
  "image",
  "keyring",
  "ksni",

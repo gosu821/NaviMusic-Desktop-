@@ -4,7 +4,9 @@
 - one line NaviMusic renamed (its brand name, not in the base) that ytm-rs also changed
   (e.g. its own rebrand): keep NaviMusic's;
 - one line where NaviMusic only inserted a `crate::nav::` switch and ytm-rs changed a later
-  part of it: ytm-rs's line with the switch inserted at the same place.
+  part of it: ytm-rs's line with the switch inserted at the same place;
+- NaviMusic only put `crate::nav::X && ` in front of conditions and ytm-rs rewrote the block
+  around them: ytm-rs's block with each guard put back in front of the same first condition.
 Exits 1 and leaves the file as it was if any other conflict remains.
 With --ours (the workflow's last resort, only released if it builds and passes the tests):
 first "replay": take ytm-rs's side and put NaviMusic's own changes (base -> HEAD) on it
@@ -31,6 +33,32 @@ def reinsert(ours, base, theirs):
     if "crate::nav::" not in ins or ours != base[:i] + ins + base[i:]:
         return None
     return theirs[:i] + ins + theirs[i:] if theirs[: i + 1] == base[: i + 1] else None
+
+
+GUARD = re.compile(r"crate::nav::\w+ && ")
+
+
+def reguard(ours, base, theirs):
+    """theirs (lines) with NaviMusic's `crate::nav::X && ` guards put back, when those
+    are its only changes and each one has exactly one place to go; else None."""
+    if len(ours) != len(base) or ours == base:
+        return None
+    out = list(theirs)
+    for o, b in zip(ours, base):
+        if o == b:
+            continue
+        m = GUARD.search(o)
+        if not m or o[: m.start()] + o[m.end() :] != b:
+            return None
+        head = o[: m.start()].strip()  # e.g. "} else if"
+        first = re.split(r" && | \{", o[m.end() :])[0]  # e.g. "!tracks.is_empty()"
+        want = re.compile(r"(\s*" + re.escape(head) + " )" + re.escape(first) + r"(?= && | \{$)")
+        at = [(i, w) for i, l in enumerate(out) if "||" not in l and (w := want.match(l))]
+        if not head or len(at) != 1:
+            return None
+        i, w = at[0]
+        out[i] = out[i][: w.end(1)] + m.group() + out[i][w.end(1) :]
+    return out
 
 
 NUM = re.compile(r"\b\d+\b")
@@ -104,6 +132,9 @@ def replay(text):
 
     def part(m):
         ours, base, theirs = (g.splitlines() for g in m.groups())
+        guarded = reguard(ours, base, theirs)
+        if guarded is not None:
+            return "".join(l + "\n" for l in guarded)
         out = list(theirs)
         for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, base, ours, autojunk=False).get_opcodes():
             if op == "equal":
@@ -153,6 +184,9 @@ def settle(path):
             return ours + theirs
         if all(re.fullmatch(r'version = "[^"]*"', l.strip()) for l in lines(ours) + lines(base) + lines(theirs)):
             return ours
+        guarded = reguard(ours.splitlines(), base.splitlines(), theirs.splitlines())
+        if guarded is not None:
+            return "".join(l + "\n" for l in guarded)
         if len(lines(ours)) == 1 and len(lines(base)) == 1 and "NaviMusic" in ours and "NaviMusic" not in base:
             return ours
         if len(lines(ours)) == 1 and len(lines(base)) == 1 and len(lines(theirs)) == 1:

@@ -34,5 +34,5 @@ Từ bản 3.0, phần nghe nhạc là **[ytm-rs](https://github.com/grapedjuice
 
 ## Bản mới nhất
 <!-- CHANGELOG:START -->
-- **v3.0.10** (2026-12-22): theo ytm-rs v0.5.1-nightly.20261222
+- **v3.0.18** (2026-12-30): tab Cached chỉ hiện khi bật lưu bài đã nghe; công cụ tự sửa biết gắn lại .filter của NaviMusic
 <!-- CHANGELOG:END -->

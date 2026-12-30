@@ -2469,8 +2469,8 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
     ui.add_space(12.0);
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = 10.0;
-        let podcasts = app.show_podcasts;
-        for t in LibTab::ALL.into_iter().filter(|t| podcasts || *t != LibTab::Podcasts).filter(|t| crate::nav::DOWNLOADS || *t != LibTab::Downloads) {
+        let (podcasts, kept) = (app.show_podcasts, app.audio_cache);
+        for t in LibTab::ALL.into_iter().filter(|t| t.offered(podcasts, kept)).filter(|t| crate::nav::DOWNLOADS || *t != LibTab::Downloads) {
             if chip(ui, t.label(), tab == t).clicked() {
                 // Tabs swap in place (no history entry); the current one refreshes.
                 if tab == t {

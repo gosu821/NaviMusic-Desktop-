@@ -6,7 +6,9 @@
 - one line where NaviMusic only inserted a `crate::nav::` switch and ytm-rs changed a later
   part of it: ytm-rs's line with the switch inserted at the same place;
 - NaviMusic only put `crate::nav::X && ` in front of conditions and ytm-rs rewrote the block
-  around them: ytm-rs's block with each guard put back in front of the same first condition.
+  around them: ytm-rs's block with each guard put back in front of the same first condition;
+- NaviMusic only added `.filter(.. crate::nav:: ..)` calls before the ` {` of a line that
+  ytm-rs also changed (e.g. its filter list): ytm-rs's line with NaviMusic's calls added.
 Exits 1 and leaves the file as it was if any other conflict remains.
 With --ours (the workflow's last resort, only released if it builds and passes the tests):
 first "replay": take ytm-rs's side and put NaviMusic's own changes (base -> HEAD) on it
@@ -58,6 +60,27 @@ def reguard(ours, base, theirs):
             return None
         i, w = at[0]
         out[i] = out[i][: w.end(1)] + m.group() + out[i][w.end(1) :]
+    return out
+
+
+def rechain(ours, base, theirs):
+    """theirs (lines) with NaviMusic's added method calls put back, when its only changes
+    are `.calls(.. crate::nav:: ..)` inserted before a line's final ` {` and ytm-rs's line
+    in the same place starts the same iterator chain; else None."""
+    if not len(ours) == len(base) == len(theirs) or ours == base:
+        return None
+    out = list(theirs)
+    for i, (o, b) in enumerate(zip(ours, base)):
+        if o == b:
+            continue
+        stem = b[:-2]
+        if not (b.endswith(" {") and o.startswith(stem) and o.endswith(" {")):
+            return None
+        added = o[len(stem) : -2]
+        head, call, _ = b.partition(".filter(")
+        if not (added.startswith(".") and "crate::nav::" in added and call and out[i].startswith(head) and out[i].endswith(" {")):
+            return None
+        out[i] = out[i][:-2] + added + " {"
     return out
 
 
@@ -132,7 +155,7 @@ def replay(text):
 
     def part(m):
         ours, base, theirs = (g.splitlines() for g in m.groups())
-        guarded = reguard(ours, base, theirs)
+        guarded = reguard(ours, base, theirs) or rechain(ours, base, theirs)
         if guarded is not None:
             return "".join(l + "\n" for l in guarded)
         out = list(theirs)
@@ -184,7 +207,8 @@ def settle(path):
             return ours + theirs
         if all(re.fullmatch(r'version = "[^"]*"', l.strip()) for l in lines(ours) + lines(base) + lines(theirs)):
             return ours
-        guarded = reguard(ours.splitlines(), base.splitlines(), theirs.splitlines())
+        o, b, t = ours.splitlines(), base.splitlines(), theirs.splitlines()
+        guarded = reguard(o, b, t) or rechain(o, b, t)
         if guarded is not None:
             return "".join(l + "\n" for l in guarded)
         if len(lines(ours)) == 1 and len(lines(base)) == 1 and "NaviMusic" in ours and "NaviMusic" not in base:

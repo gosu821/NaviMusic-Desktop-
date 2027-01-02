@@ -443,7 +443,7 @@ fn sidebar_button(app: &mut App, ui: &Ui, r: Rect, resp: egui::Response) {
         }
     }
     if resp.clicked() {
-        app.sidebar_collapsed = !app.sidebar_collapsed;
+        toggle_sidebar(app);
     }
 }
 
@@ -645,10 +645,37 @@ pub fn rail_w(app: &App) -> f32 {
     app.look().app.nav_item.rail_px.max(60.0).max(super::titlebar::rail_min())
 }
 
-/// Whether the sidebar shows as a rail: the listener's choice, turned around in a theme
+/// Below this window width the sidebar shows as a rail, so the page keeps its room.
+const NARROW: f32 = 760.0;
+
+/// Whether the listener has the sidebar as a rail: their choice, turned around in a theme
 /// that starts as one, so the same button opens and closes it either way.
-pub fn is_rail(app: &App) -> bool {
+pub fn rail_chosen(app: &App) -> bool {
     app.sidebar_collapsed != app.look().app.nav_item.rail
+}
+
+/// Whether the sidebar shows as a rail.
+pub fn is_rail(app: &App) -> bool {
+    shows_rail(rail_chosen(app), app.narrow_sidebar)
+}
+
+/// `narrow`: in a narrow window, whether the sidebar was opened there by hand.
+fn shows_rail(chosen: bool, narrow: Option<bool>) -> bool {
+    narrow.map_or(chosen, |open| !open)
+}
+
+/// `App::narrow_sidebar` in a window `width` wide: a rail as it gets narrow, whatever was
+/// opened there before.
+pub fn narrow_sidebar(was: Option<bool>, width: f32) -> Option<bool> {
+    (width < NARROW).then(|| was.unwrap_or(false))
+}
+
+/// The sidebar's button. In a narrow window it's only for as long as that stays narrow.
+fn toggle_sidebar(app: &mut App) {
+    match &mut app.narrow_sidebar {
+        Some(open) => *open = !*open,
+        None => app.sidebar_collapsed = !app.sidebar_collapsed,
+    }
 }
 
 /// How collapsed the sidebar is, 0 (full) to 1 (icon rail), eased over the toggle.
@@ -1458,7 +1485,9 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) -> Rect {
         let search_icon = if sl.accent_icon { app.accent_color() } else { theme::text_dim() };
         icon_at(ui, pos2(rect.left() + 22.0, rect.center().y), icon::SEARCH, 17.0, search_icon);
         let clearable = !app.search_text.is_empty();
-        let inner = Rect::from_min_max(pos2(rect.left() + 42.0, rect.top() + 4.0), pos2(rect.right() - if clearable { 78.0 } else { 46.0 }, rect.bottom() - 4.0));
+        // The `/` keycap shows while the box is empty and unfocused, as in Settings.
+        let slash_hint = !clearable && !app.search_focused;
+        let inner = Rect::from_min_max(pos2(rect.left() + 42.0, rect.top() + 4.0), pos2(rect.right() - if clearable { 78.0 } else if slash_hint { 64.0 } else { 46.0 }, rect.bottom() - 4.0));
         // Up and Down walk the suggestions (past either end back to what was typed). Taken
         // before the box sees them, where they'd move the caret. Only bare arrows (Shift
         // selects text), and only suggestions for what's typed now, not ones still being replaced.
@@ -1504,6 +1533,11 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) -> Rect {
         if edit.gained_focus() && app.search_text.trim().is_empty() {
             app.suggest_due = Some(ui.input(|i| i.time));
         }
+        if slash_hint {
+            let key = Rect::from_center_size(pos2(rect.right() - 46.0, rect.center().y), vec2(18.0, 18.0));
+            ui.painter().rect_stroke(key, theme::corner(4.0), egui::Stroke::new(1.0, theme::glass(0.16)), egui::StrokeKind::Inside);
+            ui.painter().text(key.center(), Align2::CENTER_CENTER, "/", theme::semibold(11.0), theme::text_faint());
+        }
         // Recognize song, at the box's end: in the accent while it listens, and a click stops it.
         let busy = app.recognize.busy();
         let b = Rect::from_center_size(pos2(rect.right() - 25.0, rect.center().y), Vec2::splat(30.0));
@@ -1534,7 +1568,22 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) -> Rect {
                 edit.request_focus();
             }
         }
-        if field.clicked() || ui.input(|i| i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::F)) {
+        // `/` goes to the box, as on the web: not while a text box is being typed in, and
+        // not while a sheet over the box owns the keyboard (Settings has its own `/`).
+        // A focused button doesn't count as typing. The modifiers come from the press
+        // itself: let go of Ctrl by the next frame and the frame's own would be empty.
+        let slash = !ui.ctx().text_edit_focused()
+            && !app.settings_open
+            && !app.np_open
+            && ui.input(|i| {
+                i.events.iter().any(|e| {
+                    matches!(
+                        e,
+                        egui::Event::Key { key: egui::Key::Slash, pressed: true, repeat: false, modifiers, .. } if modifiers.is_none()
+                    )
+                })
+            });
+        if field.clicked() || ui.input(|i| i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::F)) || slash {
             edit.request_focus();
         }
         if edit.changed() {
@@ -1778,7 +1827,7 @@ fn link_row(ui: &mut Ui, app: &mut App, link: Link) {
     let item_radius = app.look().app.search_look.item_radius;
     let resp = match app.link_preview.as_ref().filter(|(l, _)| *l == link).map(|(_, song)| song.as_ref()) {
         Some(Ok(t)) if !(app.hide_explicit && t.explicit) => {
-            let c = Card { title: t.title.clone(), subtitle: String::new(), thumbs: t.thumbs.clone(), target: Target::Song(t.clone()), round: false, links: Vec::new(), album: None };
+            let c = Card { title: t.title.clone(), subtitle: String::new(), thumbs: t.thumbs.clone(), target: Target::Song(t.clone()), round: false, links: Vec::new(), album: None, album_explicit: false };
             hit_row(ui, item_radius, &c, &format!("{} • {hint}", t.artist_line()), true)
         }
         // Not looked up yet, or nothing to show for it.
@@ -1824,7 +1873,7 @@ fn pick(resp: &egui::Response) -> bool {
 /// A row of the dropdown: a card's art and title, with `line` under it.
 fn hit_row(ui: &mut Ui, item_radius: f32, c: &Card, line: &str, lit: bool) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 56.0), Sense::click());
-    let resp = named(resp, &c.title).on_hover_cursor(egui::CursorIcon::PointingHand);
+    let resp = named(resp, &widgets::card_name(c)).on_hover_cursor(egui::CursorIcon::PointingHand);
     let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.contains_pointer() || lit, 0.1);
     ui.painter().rect_filled(r, item_radius, theme::glass(0.08 * h));
     let art = Rect::from_center_size(pos2(r.left() + 30.0, r.center().y), Vec2::splat(40.0));
@@ -1834,7 +1883,11 @@ fn hit_row(ui: &mut Ui, item_radius: f32, c: &Card, line: &str, lit: bool) -> eg
     let width = r.right() - x - 12.0;
     let explicit = matches!(&c.target, Target::Song(t) if t.explicit);
     widgets::title_at(ui, pos2(x, r.center().y - 19.0), &c.title, explicit, theme::semibold(14.5), theme::text(), width);
-    text_at(ui, pos2(x, r.center().y + 2.0), line, theme::regular(13.0), theme::text_dim(), width);
+    let pos = pos2(x, r.center().y + 2.0);
+    let font = theme::regular(13.0);
+    let color = theme::text_dim();
+    let badge_w = widgets::album_badge_before(ui, pos, c.album_explicit, &font, color);
+    text_at(ui, pos + vec2(badge_w, 0.0), line, font, color, width - badge_w);
     resp
 }
 
@@ -4028,7 +4081,7 @@ pub fn toast(app: &mut App, ctx: &egui::Context) {
 
 #[cfg(test)]
 mod tests {
-    use super::{BG_BRIGHTNESS, BG_SPEED, MIN_TITLE_W, QUEUE_W, SignInRoom, Tempo, autoplay_toggle, bar_right_buttons, corner_inset, cover_least_x, cover_play_rect, dislike_fits, floating_rect, floating_rect_beside, least_tail, left_transport, load_anim_speed, load_factor, fitted_sidebar_w, load_queue_w, logo_in_bar, parse_sidebar_w, save_anim_speed, search_box_layout, sign_in_room, song_left_fold, tempo_parts, transport_button, transport_dx, transport_half};
+    use super::{BG_BRIGHTNESS, BG_SPEED, MIN_TITLE_W, QUEUE_W, SignInRoom, Tempo, autoplay_toggle, bar_right_buttons, corner_inset, cover_least_x, cover_play_rect, dislike_fits, floating_rect, floating_rect_beside, least_tail, left_transport, load_anim_speed, load_factor, fitted_sidebar_w, load_queue_w, logo_in_bar, narrow_sidebar, parse_sidebar_w, save_anim_speed, search_box_layout, shows_rail, sign_in_room, song_left_fold, tempo_parts, transport_button, transport_dx, transport_half};
 
     /// The bars take a flat page colour, and are unchanged without one.
     #[test]
@@ -4215,6 +4268,23 @@ mod tests {
         assert_eq!(parse_sidebar_w("NaN"), None);
         assert_eq!(parse_sidebar_w(""), None);
         assert_eq!(parse_sidebar_w("wide"), None);
+    }
+
+    #[test]
+    fn a_narrow_window_has_the_sidebar_as_a_rail_until_its_opened() {
+        for chosen in [false, true] {
+            let wide = narrow_sidebar(None, 760.0);
+            assert_eq!(shows_rail(chosen, wide), chosen);
+            let narrow = narrow_sidebar(wide, 759.0);
+            assert!(shows_rail(chosen, narrow));
+            // Opened by hand, it stays so while the window is narrow.
+            let opened = narrow_sidebar(narrow.map(|open| !open), 640.0);
+            assert!(!shows_rail(chosen, opened));
+            // Wide again, the choice counts; narrow after that, it's a rail again.
+            let wide = narrow_sidebar(opened, 1200.0);
+            assert_eq!(shows_rail(chosen, wide), chosen);
+            assert!(shows_rail(chosen, narrow_sidebar(wide, 700.0)));
+        }
     }
 
     /// A dragged width leaves the page its room, but the window never takes it below the

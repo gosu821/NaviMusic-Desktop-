@@ -22,6 +22,7 @@ pub mod ver;
 
 use crossbeam_channel::Sender;
 use parking_lot::Mutex;
+use crate::media::ForWindow;
 use souvlaki::MediaControlEvent;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -93,7 +94,7 @@ pub fn from_app(l: &crate::lyrics::Lyrics, offset_s: f64) -> Vec<lrc::LrcLine> {
 /// from the audio thread, and the ESP32's buttons sent in as media keys.
 pub struct Bridge {
     now: Mutex<NowSnap>,
-    tx: Sender<MediaControlEvent>,
+    tx: Sender<ForWindow>,
     wake: Arc<dyn Fn() + Send + Sync>,
     audio: crate::audio::AudioHandle,
 }
@@ -109,7 +110,7 @@ impl Bridge {
     }
 
     fn key(&self, e: MediaControlEvent) {
-        let _ = self.tx.send(e);
+        let _ = self.tx.send(ForWindow::Event(e));
         (self.wake)();
     }
 
@@ -147,7 +148,7 @@ pub fn take_quit() -> bool {
 }
 
 /// Start the ESP32 link and the update checks. Once, from main, when the window exists.
-pub fn start(tx: Sender<MediaControlEvent>, wake: Arc<dyn Fn() + Send + Sync>, audio: crate::audio::AudioHandle) {
+pub fn start(tx: Sender<ForWindow>, wake: Arc<dyn Fn() + Send + Sync>, audio: crate::audio::AudioHandle) {
     if NAV.get().is_some() {
         return;
     }

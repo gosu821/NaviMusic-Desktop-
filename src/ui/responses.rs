@@ -35,7 +35,15 @@ impl App {
         }
         while let Ok(ev) = self.ch.audio_rx.try_recv() {
             match ev {
-                AudioEvent::Started { generation } => self.queue.confirm_playback(generation),
+                AudioEvent::Started { generation } => {
+                    self.queue.confirm_playback(generation);
+                    if generation == self.generation
+                        && !self.audio.status.is_live(generation)
+                        && let Some(id) = self.playing_id().map(str::to_owned)
+                    {
+                        self.queue.clear_live(&id);
+                    }
+                }
                 AudioEvent::Finished { generation } if generation == self.generation && self.jam.guest() => self.listening.end(crate::history::End::Done),
                 AudioEvent::Finished { generation } if generation == self.generation && self.sleep == Some(Sleep::SongEnd) => {
                     self.left_at_end();
@@ -116,7 +124,7 @@ impl App {
                 MediaControlEvent::Play if self.resume_at.is_some() => self.toggle(),
                 MediaControlEvent::Play => {
                     if !self.wait_again() {
-                        self.audio.send(AudioCmd::Resume);
+                        self.resume_play();
                     }
                 }
                 MediaControlEvent::Pause | MediaControlEvent::Stop => self.pause(),
@@ -393,6 +401,8 @@ impl App {
                         // Not the picture from before a change of quality, frozen.
                         self.video_frame = None;
                         self.toast(crate::tr!("status-video-unavailable"));
+                        // Found out only now for an episode that plays from its RSS feed.
+                        self.drop_own_video();
                     }
                 }
             }
@@ -402,8 +412,20 @@ impl App {
                     c.url = clip;
                 }
             }
-            Resp::SongAlbum { video_id, album } => {
-                if self.queue.name_album(&video_id, &album) && self.current_id() == Some(video_id.as_str()) {
+            Resp::SongAlbum { video_id, album, year } => {
+                let named_album = album.as_ref().is_some_and(|a| self.queue.name_album(&video_id, a));
+                if let Some(year) = year {
+                    self.queue.set_year(&video_id, year);
+                }
+                if let Some(pa) = self.playing_as.as_mut().filter(|pa| pa.listed == video_id || pa.song.id == video_id) {
+                    if pa.song.album.is_none() {
+                        pa.song.album = album;
+                    }
+                    if pa.song.year.is_none() {
+                        pa.song.year = year;
+                    }
+                }
+                if named_album && self.current_id() == Some(video_id.as_str()) {
                     // What shows the song follows: the media controls here, Discord at its
                     // next sync, and the animated cover, not looked for without an album.
                     if let Some(shown) = self.playing_track().cloned() {
@@ -1184,7 +1206,7 @@ impl App {
                     let shown = match song {
                         // The song keeps the listed track's album and art when it has none.
                         Some(song) => {
-                            let song = Track { album: song.album.or(track.album.clone()), thumbs: if song.thumbs.is_empty() { track.thumbs.clone() } else { song.thumbs }, ..song };
+                            let song = Track { album: song.album.or(track.album.clone()), year: song.year.or(track.year), thumbs: if song.thumbs.is_empty() { track.thumbs.clone() } else { song.thumbs }, ..song };
                             self.playing_as = Some(PlayingAs { generation, listed: track.id.clone(), song: song.clone() });
                             song
                         }

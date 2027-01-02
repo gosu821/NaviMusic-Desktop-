@@ -73,6 +73,22 @@ fn has_stand_in(playing_as: bool, song_on_show: bool) -> bool {
     playing_as || song_on_show
 }
 
+/// Whether toggling back to the listed upload must restart the audio stream. A live stream
+/// has no song stand-in, so switching Song/Video should only start or hide live video.
+fn restarts_for_listed_upload(live: bool, playing_as: bool, song_lookup: bool) -> bool {
+    !live || playing_as || song_lookup
+}
+
+/// Whether a track has a video stream: listed as a video, or currently playing as a live
+/// broadcast (tracks from Recap, History, or shared links do not carry the video flag).
+fn track_has_video(track: &Track, live: bool) -> bool {
+    track.has_video() || live
+}
+
+fn restarts_live_on_resume(live: bool, playing: bool, buffering: bool) -> bool {
+    live && !playing && !buffering
+}
+
 /// Whether a track has a song version to play in its place: "Songs not videos" allows one,
 /// it's a music video, and not in a jam, which plays the host's exact upload.
 fn has_song_version(play_songs: bool, music_video: bool, jam: bool) -> bool {
@@ -117,6 +133,13 @@ fn restored_prefetch(track: &Track, at: Duration, playing_as: Option<&Track>, so
 /// play still opening, which says where it's from only once it plays.
 fn reopens_for_jam(buffering: bool, info: Option<&crate::quality::StreamInfo>) -> bool {
     buffering || from_source(info)
+}
+
+/// The video a track is known to have without looking one up: the liked one it's listed for,
+/// or a podcast episode's own, as YouTube has an episode's sound and picture in one upload.
+fn own_video(t: &Track) -> Option<Track> {
+    let id = t.stands_for.as_ref().or_else(|| crate::ytm::is_episode(t).then_some(&t.id))?;
+    Some(Track { id: id.clone(), video: true, stands_for: None, ..t.clone() })
 }
 
 /// Whether what plays is a file of one of the user's sources.
@@ -292,9 +315,23 @@ impl App {
     /// What actually plays: the current track, or the song version standing in for it.
     /// Lyrics, SponsorBlock, Last.fm, Discord, media controls and Now playing's actions go
     /// by this (timing, length and title are the upload's own); lists and the queue keep
-    /// the track as listed.
+    /// the track as listed. An episode showing its video is as listed here too: it's the same
+    /// upload, and liked or queued from here as a video, it would start as one later.
     pub(super) fn playing_track(&self) -> Option<&Track> {
-        self.playing_as().or(self.current())
+        self.playing_as().filter(|_| !self.shows_own_video()).or(self.current())
+    }
+
+    /// Whether an episode shows its own video: the same upload stands in for it.
+    pub(super) fn shows_own_video(&self) -> bool {
+        self.playing_as().is_some_and(|v| self.current_id() == Some(v.id.as_str()))
+    }
+
+    /// An episode whose video won't load goes back to Song, and the sound plays on.
+    pub(super) fn drop_own_video(&mut self) {
+        if self.shows_own_video() {
+            self.playing_as = None;
+            self.video_choice = None;
+        }
     }
 
     /// The heart for what's playing. YouTube Music keeps a music video's like and its
@@ -314,6 +351,22 @@ impl App {
     /// while a phone plays, whose song this computer's player knows nothing of.
     pub(super) fn is_live(&self) -> bool {
         !self.phone_plays() && self.audio.status.is_live(self.generation)
+    }
+
+    /// Broadcast badge kind for the currently playing live stream, preserving `Station`
+    /// when YouTube Music labeled it as an artist station.
+    pub(super) fn live_kind(&self) -> Option<crate::model::LiveKind> {
+        self.is_live().then(|| {
+            [self.current(), self.playing_as()]
+                .into_iter()
+                .flatten()
+                .find_map(|t| t.live)
+                .unwrap_or(crate::model::LiveKind::Live)
+        })
+    }
+
+    pub(super) fn current_has_video(&self) -> bool {
+        self.current().is_some_and(|t| track_has_video(t, self.is_live()))
     }
 
     /// What the audio playing here is (codec, bitrate, where it came from), once the song
@@ -365,7 +418,7 @@ impl App {
     /// video rather than its song (a jam plays everyone the host's exact upload), or a
     /// song rather than its music video.
     pub(super) fn play_listed_upload(&mut self) {
-        let video = self.current().is_some_and(Track::has_video);
+        let video = self.current_has_video();
         // A video track whose song version is on show has a stand-in even if `playing_as`
         // hasn't caught up with the selection yet (it is set when the play starts).
         // Nor is it known what plays while the song version is looked up: found, it would play.
@@ -375,9 +428,17 @@ impl App {
         }
         // The switch did something: its choice is for this play, the setting for the next.
         self.choose_video(video);
+        if !restarts_for_listed_upload(self.is_live(), self.playing_as().is_some(), self.song_lookup()) {
+            return;
+        }
         let at = shifted(self.current_at(), -self.video_offset());
+        // An episode's video is the same upload: only the picture goes, and the sound plays on.
+        let same_upload = self.shows_own_video();
         self.playing_as = None;
         self.resume_as_song = false;
+        if same_upload {
+            return;
+        }
         if self.playing() || self.buffering {
             self.play_current_at(at, false);
         } else {
@@ -438,7 +499,8 @@ impl App {
 
     /// Ask for the album of the song starting when its listing named none: a card's text
     /// doesn't (Home's Listen again), and the media controls, Discord, scrobbles and the
-    /// animated cover all go by it. Once a play; not a video, which has no album.
+    /// animated cover all go by it. Takes the release year too if it comes along. Once a
+    /// play; not a video, which has no album.
     pub(super) fn ask_album(&mut self) {
         let Some(t) = self.current().filter(|t| t.album.is_none() && !t.has_video()) else { return };
         if self.album_asked.as_deref() == Some(t.id.as_str()) {
@@ -876,7 +938,7 @@ impl App {
             if self.resume_at.is_some() {
                 self.toggle();
             } else if !self.buffering && !self.wait_again() {
-                self.audio.send(AudioCmd::Resume);
+                self.resume_play();
             }
         } else {
             self.pause();
@@ -891,6 +953,16 @@ impl App {
         } else {
             self.stop_waiting();
             self.audio.send(AudioCmd::Pause);
+        }
+    }
+
+    /// Resume a paused play, or restart a paused live broadcast close to the live edge so
+    /// audio and video start together instead of audio continuing from stale buffered segments.
+    pub(super) fn resume_play(&mut self) {
+        if restarts_live_on_resume(self.is_live(), self.playing(), self.buffering) {
+            self.play_current_at(Duration::ZERO, false);
+        } else if !self.is_live() || self.playing() {
+            self.audio.send(AudioCmd::Resume);
         }
     }
 
@@ -1036,15 +1108,17 @@ impl App {
     /// The video on show, when one is: the music video playing, or the one picked on a
     /// song's switch. Lyrics are timed to the song, so they don't go with it.
     pub(super) fn shown_video(&self) -> Option<&Track> {
-        let t = self.playing_track().filter(|t| t.has_video() && !self.jam.active() && !self.phone_plays())?;
+        let live = self.is_live();
+        let t = self.playing_track().filter(|t| track_has_video(t, live) && !self.jam.active() && !self.phone_plays())?;
         (self.video_on() || self.playing_as().is_some()).then_some(t)
     }
 
     /// What the Song/Video switch shows picked: on a song, whether its music video plays
     /// in its place; on a video, this play's Video choice (or the setting).
     pub(super) fn video_picked(&self) -> bool {
+        let live = self.is_live();
         match self.current() {
-            Some(t) if !t.has_video() => self.playing_as().is_some(),
+            Some(t) if !track_has_video(t, live) => self.playing_as().is_some(),
             Some(_) => self.video_choice().unwrap_or(self.video_default() && self.playing_as().is_none()),
             None => self.video_default(),
         }
@@ -1053,7 +1127,15 @@ impl App {
     /// The current song's music video, for its Song/Video switch. Asked for the first
     /// time it's wanted, once per song.
     pub(super) fn song_video(&mut self) -> Option<crate::ytm::MusicVideo> {
+        if self.is_live() {
+            return None;
+        }
         let t = self.current().filter(|t| !t.has_video() && !self.jam.active())?.clone();
+        // An episode of a podcast added by its RSS feed plays from the feed's own file:
+        // YouTube has no video of it.
+        if self.audio.status.stream_info(self.generation).is_some_and(|i| i.origin == crate::quality::Origin::Podcast) {
+            return None;
+        }
         self.song_video_of(&t)
     }
 
@@ -1068,9 +1150,7 @@ impl App {
             if self.music_videos.len() >= 1000 {
                 self.music_videos.clear();
             }
-            if let Some(id) = &t.stands_for {
-                // A video liked on YouTube, listed as its matched song: that video is its own.
-                let video = Track { id: id.clone(), video: true, stands_for: None, ..t.clone() };
+            if let Some(video) = own_video(&t) {
                 self.music_videos.insert(t.id, Some(crate::ytm::MusicVideo { video, offset_ms: 0 }));
             } else {
                 self.music_videos.insert(t.id.clone(), None);
@@ -1101,7 +1181,7 @@ impl App {
     /// ask for it first and let the answer swap it in. Nothing for a video or with none.
     pub(super) fn play_remembered_video(&mut self) {
         let Some(t) = self.current().cloned() else { return };
-        if !auto_song_video(self.video_pref, self.jam.active(), t.has_video(), self.playing_as().is_some()) {
+        if !auto_song_video(self.video_pref, self.jam.active(), track_has_video(&t, self.is_live()), self.playing_as().is_some()) {
             return;
         }
         if self.song_video_of(&t).is_some() {
@@ -1151,7 +1231,13 @@ impl App {
         let Some(listed) = self.current_id().map(str::to_owned) else { return };
         self.choose_video(true);
         let at = shifted(self.current_at(), found.offset_ms);
+        let same_upload = found.video.id == listed;
         self.playing_as = Some(PlayingAs { generation: self.generation, listed, song: found.video });
+        // An episode's video is the same upload: the picture joins the sound playing already.
+        if same_upload {
+            self.request_segments();
+            return;
+        }
         if self.playing() || self.buffering {
             self.start_current(at, false, Start::Swap);
         } else {
@@ -1200,8 +1286,9 @@ impl App {
         // A remembered Video pick starts the next song as its music video when one is
         // known, from the song's place in it; an unknown one is looked up and swapped in.
         let mut video_offset = None;
+        let same_live = !report && self.is_live();
         if !swap
-            && auto_song_video(self.video_pref, self.jam.active(), track.has_video(), carried.is_some())
+            && auto_song_video(self.video_pref, self.jam.active(), track_has_video(&track, same_live), carried.is_some())
             && let Some(found) = self.song_video_of(&track)
         {
             carried = Some(found.video);
@@ -1218,6 +1305,12 @@ impl App {
         };
         self.queue.started();
         self.clear_staged();
+        // Live HLS video follows the audio clock from 0:00, so drop any live player from the
+        // previous generation (e.g. resume or recovery after Interrupted).
+        if self.is_live() || self.video.as_ref().and_then(|(_, p, _)| p.as_ref()).is_some_and(crate::video::Player::is_live) {
+            self.video = None;
+            self.resting_video = None;
+        }
         self.resume_at = None;
         self.resume_counts = false;
         self.ended = false;
@@ -1679,11 +1772,14 @@ impl App {
         self.buffering = false;
         self.seek_drag = None;
         let track = self.current().cloned().unwrap_or(staged.track);
+        if !self.audio.status.is_live(generation) {
+            self.queue.clear_live(&track.id);
+        }
         // Gapless is on by default: most songs of a playlist played through start here.
         self.note_list_place(&track.id);
         let shown = match staged.song {
             Some(song) => {
-                let song = Track { album: song.album.or(track.album.clone()), thumbs: if song.thumbs.is_empty() { track.thumbs.clone() } else { song.thumbs }, ..song };
+                let song = Track { album: song.album.or(track.album.clone()), year: song.year.or(track.year), thumbs: if song.thumbs.is_empty() { track.thumbs.clone() } else { song.thumbs }, ..song };
                 self.playing_as = Some(PlayingAs { generation, listed: track.id.clone(), song: song.clone() });
                 song
             }
@@ -2011,7 +2107,7 @@ impl App {
         if !self.sponsorblock || self.segments.is_some() {
             return;
         }
-        let Some(video_id) = segments_for(self.sponsorblock, self.song_lookup(), self.playing_track()).map(str::to_owned) else { return };
+        let Some(video_id) = segments_for(self.sponsorblock, self.song_lookup(), self.playing_as().or(self.current())).map(str::to_owned) else { return };
         self.backend.request(Req::Segments { video_id });
     }
 
@@ -2022,7 +2118,7 @@ impl App {
             return;
         }
         let Some((id, segs)) = &self.segments else { return };
-        if segments_for(self.sponsorblock, self.song_lookup(), self.playing_track()) != Some(id.as_str()) {
+        if segments_for(self.sponsorblock, self.song_lookup(), self.playing_as().or(self.current())) != Some(id.as_str()) {
             return;
         }
         // A seek takes a moment to show in the position: don't send it twice, but look again
@@ -2240,7 +2336,7 @@ impl App {
         if playing {
             self.pause();
         } else {
-            self.audio.send(AudioCmd::Resume);
+            self.resume_play();
         }
     }
 
@@ -2264,6 +2360,32 @@ impl App {
         // Off can leave the song playing last, so autoplay's songs are wanted now.
         self.top_up();
         self.prefetch_next();
+    }
+
+    /// Current shuffle mode for the active queue (`Smart` collapses to `On` when
+    /// Smart shuffle is disabled or playback is on a connected phone).
+    pub(super) fn shuffle_state(&self) -> super::ShuffleState {
+        if self.queue.shuffled() {
+            if self.smart_shuffle_enabled && !self.phone_plays() && self.smart_shuffle {
+                super::ShuffleState::Smart
+            } else {
+                super::ShuffleState::On
+            }
+        } else {
+            super::ShuffleState::Off
+        }
+    }
+
+    /// Next shuffle mode in the 3-state (`Off -> On -> Smart -> Off`) or 2-state
+    /// (`Off -> On -> Off`) cycle.
+    pub(super) fn next_shuffle_state(&self) -> super::ShuffleState {
+        next_shuffle_state(self.shuffle_state(), self.smart_shuffle_enabled && !self.phone_plays())
+    }
+
+    /// Advance the active queue to the next shuffle mode (`Off -> On -> Smart -> Off`,
+    /// or `Off -> On -> Off` when Smart shuffle is disabled or playing on a phone).
+    pub(super) fn cycle_shuffle(&mut self) {
+        self.set_shuffle_mode(self.next_shuffle_state());
     }
 
     /// Set the active queue's 3-state shuffle mode (Off / On / Smart), preserving jam,
@@ -2320,6 +2442,14 @@ impl App {
         // Off can leave the song playing last, so autoplay's songs are wanted now.
         self.top_up();
         self.prefetch_next();
+    }
+}
+
+fn next_shuffle_state(mode: super::ShuffleState, smart_ok: bool) -> super::ShuffleState {
+    match (mode, smart_ok) {
+        (super::ShuffleState::Off, _) => super::ShuffleState::On,
+        (super::ShuffleState::On, true) => super::ShuffleState::Smart,
+        (super::ShuffleState::On, false) | (super::ShuffleState::Smart, _) => super::ShuffleState::Off,
     }
 }
 
@@ -2382,7 +2512,7 @@ fn make_room<T>(map: &mut HashMap<String, T>, playing: Option<&str>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{HashMap, as_song_version, asked_of_sources, auto_song_video, from_source, has_song_version, has_stand_in, make_room, may_retag, reopens_for_jam, restored_prefetch, segments_for, shown_stream_info, shows_video_switch, strip_home_videos, strip_not_interested, video_default, video_follows_gapless, video_on};
+    use super::{HashMap, as_song_version, asked_of_sources, auto_song_video, from_source, has_song_version, has_stand_in, make_room, may_retag, own_video, reopens_for_jam, restored_prefetch, segments_for, shown_stream_info, shows_video_switch, strip_home_videos, strip_not_interested, video_default, video_follows_gapless, video_on};
     use crate::model::{Card, Shelf, ShelfKind, Target, Track};
 
     /// The play's song is only retagged once what was picked is playing: a switch held paused,
@@ -2649,6 +2779,23 @@ mod tests {
         assert!(shows_video_switch(songs_only(true, false, false), Some(true), true, false, false, false));
     }
 
+    /// An episode's video is its own upload, a liked video's the one it's listed for, and any
+    /// other song's has to be looked up.
+    #[test]
+    fn an_episodes_video_is_the_episode_itself() {
+        let by = |id: &str| vec![crate::model::Link { name: "Radiolab".into(), id: Some(id.into()) }];
+        let episode = Track { artists: by("MPSPPL1"), duration: Some(3780), ..track("episode", false, false) };
+        let video = own_video(&episode).unwrap();
+        assert!(video.has_video() && !episode.has_video());
+        assert_eq!(video, Track { video: true, ..episode });
+
+        let liked = Track { stands_for: Some("liked-video".into()), ..track("song", false, false) };
+        let video = own_video(&liked).unwrap();
+        assert_eq!((video.id.as_str(), video.has_video(), video.stands_for), ("liked-video", true, None));
+
+        assert_eq!(own_video(&Track { artists: by("UC1"), ..track("song", false, false) }), None);
+    }
+
     #[test]
     fn song_on_a_video_with_no_song_version_hides_the_video() {
         // A plain video upload, a music video with "Songs not videos" off, and one in a jam
@@ -2825,5 +2972,54 @@ mod pending_link_tests {
         // An album only opens its page.
         assert!(!plays(&Link::Elsewhere(Item::SpotifyAlbum("6eUW0wxWtzkFdaEFsTJto6".into()))));
         assert!(!plays(&Link::SpotifyPlaylist("37i9dQZF1DXcBWIGoYBM5M".into())));
+    }
+
+    #[test]
+    fn shuffle_cycle_follows_three_or_two_state_order() {
+        use super::super::ShuffleState::{Off, On, Smart};
+
+        // 3-state cycle when Smart shuffle is available.
+        let mut s = Off;
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            s = next_shuffle_state(s, true);
+            seen.push(s);
+        }
+        assert_eq!(seen, [On, Smart, Off, On]);
+
+        // 2-state cycle when Smart shuffle is disabled or playing on a phone.
+        let mut s = Off;
+        let mut seen = Vec::new();
+        for _ in 0..3 {
+            s = next_shuffle_state(s, false);
+            seen.push(s);
+        }
+        assert_eq!(seen, [On, Off, On]);
+        assert_eq!(next_shuffle_state(Smart, false), Off);
+    }
+
+    #[test]
+    fn toggling_video_on_a_live_stream_keeps_audio_running() {
+        assert!(!restarts_for_listed_upload(true, false, false));
+        assert!(restarts_for_listed_upload(true, true, false));
+        assert!(restarts_for_listed_upload(true, false, true));
+        assert!(restarts_for_listed_upload(false, false, false));
+    }
+
+    #[test]
+    fn live_tracks_without_video_flag_still_allow_video_switch() {
+        let recap_track = Track { id: "rFZHOHl-L8A".into(), ..Track::default() };
+        assert!(!track_has_video(&recap_track, false));
+        assert!(track_has_video(&recap_track, true));
+        assert!(shows_video_switch(true, None, track_has_video(&recap_track, true), false, false, false));
+        assert!(!shows_video_switch(true, None, track_has_video(&recap_track, false), false, false, false));
+    }
+
+    #[test]
+    fn live_resume_restarts_only_when_paused() {
+        assert!(restarts_live_on_resume(true, false, false));
+        assert!(!restarts_live_on_resume(true, true, false));
+        assert!(!restarts_live_on_resume(true, false, true));
+        assert!(!restarts_live_on_resume(false, false, false));
     }
 }

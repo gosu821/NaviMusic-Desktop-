@@ -8,7 +8,10 @@
 - NaviMusic only put `crate::nav::X && ` in front of conditions and ytm-rs rewrote the block
   around them: ytm-rs's block with each guard put back in front of the same first condition;
 - NaviMusic only added `.filter(.. crate::nav:: ..)` calls before the ` {` of a line that
-  ytm-rs also changed (e.g. its filter list): ytm-rs's line with NaviMusic's calls added.
+  ytm-rs also changed (e.g. its filter list): ytm-rs's line with NaviMusic's calls added;
+- NaviMusic added lines above a one-line `let x = T { field: expr, .. };` and `|| y` /
+  `&& y` to some of its fields, and ytm-rs spread that statement over several lines:
+  ytm-rs's statement with NaviMusic's lines above it and the same additions on its fields.
 Exits 1 and leaves the file as it was if any other conflict remains.
 With --ours (the workflow's last resort, only released if it builds and passes the tests):
 first "replay": take ytm-rs's side and put NaviMusic's own changes (base -> HEAD) on it
@@ -84,6 +87,43 @@ def rechain(ours, base, theirs):
     return out
 
 
+STRUCT = re.compile(r"(\s*let (\w+) = [\w:]+ \{) (.*) \};$")
+
+
+def refield(ours, base, theirs):
+    """theirs (lines) with NaviMusic's additions to a struct literal put back, or None."""
+    if len(base) != 1 or not ours:
+        return None
+    b, o = STRUCT.match(base[0]), STRUCT.match(ours[-1])
+    if not b or not o or b.group(1) != o.group(1):
+        return None
+    fields = lambda m: [f.partition(": ")[::2] for f in m.group(3).split(", ")]
+    old, new = fields(b), fields(o)
+    if [k for k, _ in old] != [k for k, _ in new]:
+        return None
+    added = {k: n[len(v) :] for (k, v), (_, n) in zip(old, new) if v != n}
+    if any(not n.startswith(v) for (_, v), (_, n) in zip(old, new)) or not all(a.startswith((" || ", " && ")) for a in added.values()):
+        return None
+    start = [i for i, l in enumerate(theirs) if l.startswith(f"{b.group(1)}")]
+    if len(start) != 1:
+        return None
+    at = start[0]
+    out = list(theirs)
+    left = dict(added)
+    for i in range(at + 1, len(out)):
+        if out[i].strip() == "};":
+            break
+        m = re.match(r"(\s*(\w+): )(.*),$", out[i])
+        if m and m.group(2) in left:
+            expr, extra = m.group(3), left.pop(m.group(2))
+            if extra.startswith(" && ") and "||" in expr:
+                expr = f"({expr})"
+            out[i] = f"{m.group(1)}{expr}{extra},"
+    if left:
+        return None
+    return out[:at] + ours[:-1] + out[at:]
+
+
 NUM = re.compile(r"\b\d+\b")
 TOKEN = re.compile(r"\w+|\s+|[^\w\s]")
 SWITCH = re.compile(r"if (crate::nav::\w+) \{ &\[([^\]]*)\] \} else \{ &\[([^\]]*)\] \}")
@@ -155,7 +195,7 @@ def replay(text):
 
     def part(m):
         ours, base, theirs = (g.splitlines() for g in m.groups())
-        guarded = reguard(ours, base, theirs) or rechain(ours, base, theirs)
+        guarded = reguard(ours, base, theirs) or rechain(ours, base, theirs) or refield(ours, base, theirs)
         if guarded is not None:
             return "".join(l + "\n" for l in guarded)
         out = list(theirs)
@@ -208,7 +248,7 @@ def settle(path):
         if all(re.fullmatch(r'version = "[^"]*"', l.strip()) for l in lines(ours) + lines(base) + lines(theirs)):
             return ours
         o, b, t = ours.splitlines(), base.splitlines(), theirs.splitlines()
-        guarded = reguard(o, b, t) or rechain(o, b, t)
+        guarded = reguard(o, b, t) or rechain(o, b, t) or refield(o, b, t)
         if guarded is not None:
             return "".join(l + "\n" for l in guarded)
         if len(lines(ours)) == 1 and len(lines(base)) == 1 and "NaviMusic" in ours and "NaviMusic" not in base:
